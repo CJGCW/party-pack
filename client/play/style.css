@@ -1070,6 +1070,8 @@ body.gave-up #app { opacity: 0.4; pointer-events: none; filter: grayscale(0.5); 
 
 /* ---------- Strike Zone ---------- */
 
+/* The button under the board, in games made with canvasGame.ts. */
+.gm-again { padding: 14px; font-size: 20px; background: var(--panel-light); }
 .sz-wrap { flex: 1; min-height: 50dvh; border-radius: 24px; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
 .sz-lane { display: block; }
 
