@@ -1,6 +1,8 @@
+import { drawPose } from '../../poseArt';
 import {
+  LIVES,
   PLAY_GRACE_MS,
-  controlsHint,
+  POSES,
   findMicrogame,
   type MicrogameId,
   type WoochaInput,
@@ -34,6 +36,12 @@ export function createWoochaWare(root: HTMLElement, send: (input: unknown) => vo
   const banner = h('div', { class: 'ww-banner' });
   const noteEl = h('div', { class: 'ww-note' });
   const screen = h('div', { class: 'ww-screen' });
+  /** Shown instead of the microgame when the phone's the controller: nobody should be looking at it. */
+  const poseCanvas = h('canvas', { width: '400', height: '400' }) as HTMLCanvasElement;
+  const poseEl = h('div', { class: 'ww-pose-name' });
+  const howEl = h('div', { class: 'ww-pose-how' });
+  const pose = h('div', { class: 'ww-pose' }, poseEl, poseCanvas, howEl);
+  let drawn = '';
 
   const runner = new MicroRunner(
     (won) => {
@@ -46,8 +54,9 @@ export function createWoochaWare(root: HTMLElement, send: (input: unknown) => vo
       screen.style.setProperty('--aspect', String(aspect));
       screen.classList.toggle('sideways', sideways);
     },
+    (pic) => view && send({ type: 'pic', round: view.round, ...pic } satisfies WoochaInput),
   );
-  screen.append(runner.canvas, overlay, banner);
+  screen.append(runner.canvas, pose, overlay, banner);
 
   root.append(
     h(
@@ -67,7 +76,7 @@ export function createWoochaWare(root: HTMLElement, send: (input: unknown) => vo
   /** Loads (and, during play, starts) this view's microgame if it isn't already. */
   function syncRunner(v: WoochaPlayerView) {
     const impl = MICROGAME_IMPLS[v.microgameId as MicrogameId];
-    if (!impl || (v.phase !== 'intro' && v.phase !== 'play')) return;
+    if (!impl || v.out || (v.phase !== 'intro' && v.phase !== 'play')) return;
     if (keyOf(v) !== loadedKey) {
       loadedKey = keyOf(v);
       started = false;
@@ -100,25 +109,44 @@ export function createWoochaWare(root: HTMLElement, send: (input: unknown) => vo
   function render() {
     if (!view) return;
     const info = findMicrogame(view.microgameId);
-    headerEl.textContent = view.practice ? 'PRACTICE' : `${view.round + 1}/${view.totalRounds}`;
-    levelEl.textContent = view.practice ? `Level ${view.level}/3` : `Speed ${view.level}`;
+    headerEl.textContent = view.practice ? 'PRACTICE' : `${Math.min(view.perStage, view.inStage + 1)}/${view.perStage}`;
+    levelEl.textContent = view.practice ? `Level ${view.level}/3` : '❤️'.repeat(view.lives) + '🖤'.repeat(LIVES - view.lives);
     scoreEl.textContent = view.practice ? info?.name ?? '' : `${view.score.toLocaleString()} pts`;
     // Our own result counts until the server has it.
     const result = view.myResult ?? localResult;
     fuse.style.visibility = view.phase === 'play' && started && result === null ? 'visible' : 'hidden';
-    runner.canvas.style.visibility = view.phase === 'stageEnd' || view.phase === 'gameEnd' ? 'hidden' : 'visible';
+    runner.canvas.style.visibility = view.phase === 'pose' || view.phase === 'stageEnd' || view.phase === 'gameEnd' ? 'hidden' : 'visible';
     setBanner('');
-    const moving = !!info?.controls && (view.phase === 'intro' || view.phase === 'play');
-    noteEl.hidden = !moving || sensorsLive();
+    const inPlay = view.phase === 'pose' || view.phase === 'intro' || view.phase === 'play' || view.phase === 'result';
+    const eyesUp = !!info?.pose && inPlay && !view.out && sensorsLive();
+    pose.hidden = !eyesUp && !(view.phase === 'pose' && !view.out);
+    if (info?.pose && !pose.hidden) {
+      const p = POSES[info.pose];
+      poseEl.textContent = p.name;
+      howEl.textContent = view.phase === 'pose' ? p.how : 'Eyes on the TV!';
+      if (drawn !== info.pose) {
+        drawn = info.pose;
+        const g = poseCanvas.getContext('2d')!;
+        g.clearRect(0, 0, 400, 400);
+        drawPose(g, info.pose);
+      }
+    }
+    noteEl.hidden = !info?.pose || !inPlay || view.out || sensorsLive();
     noteEl.textContent = window.isSecureContext
       ? 'No motion sensor here: drag on the screen instead.'
       : 'Motion needs the https:// join link. Drag on the screen instead.';
 
+    if (view.out && inPlay) {
+      runner.canvas.style.visibility = 'hidden';
+      setOverlay('OUT!', `${view.stage < view.totalStages ? 'You’re back in next stage.' : 'That’s you done.'}\nHeckle freely.`, 'bad');
+      return;
+    }
     switch (view.phase) {
+      case 'pose':
+        setOverlay('');
+        break;
       case 'intro': {
-        const how = info ? controlsHint(info) : '';
-        const sub = [view.speedUp ? 'SPEED UP!' : info?.name ?? '', how].filter(Boolean).join('\n');
-        setOverlay(info?.command ?? '', sub, 'command');
+        setOverlay(info?.command ?? '', view.speedUp ? 'SPEED UP!' : info?.name ?? '', 'command');
         break;
       }
       case 'play':
@@ -134,7 +162,7 @@ export function createWoochaWare(root: HTMLElement, send: (input: unknown) => vo
         setBanner(result ? 'NICE!' : 'MISSED!', result ? 'good' : 'bad');
         break;
       case 'stageEnd':
-        setOverlay(`${view.stageWins}/${view.perStage}`, `Stage ${view.stage} done`, view.stageWins > 0 ? 'good' : 'bad');
+        setOverlay(`+${view.stagePoints.toLocaleString()}`, view.out ? `Stage ${view.stage} done` : `You lasted stage ${view.stage}!`, view.out ? 'bad' : 'good');
         break;
       case 'gameEnd':
         setOverlay(`+${view.gamePoints.toLocaleString()}`, 'This round. Look at the TV!', 'good');

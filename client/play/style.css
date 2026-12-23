@@ -340,6 +340,11 @@ button.server-link { margin-top: 32px; width: 100%; font-size: 16px; }
 .ww-screen { --aspect: 0.642857; position: relative; width: min(100cqw, calc(100cqh * var(--aspect))); aspect-ratio: var(--aspect); }
 /* A landscape game drawn sideways on an upright screen: turn the result banner with it. */
 .ww-screen.sideways .ww-banner { left: 50%; top: 50%; bottom: auto; transform: translate(-50%, -50%) rotate(90deg); }
+.ww-pose { position: absolute; inset: 0; border-radius: 18px; background: #efe7d3; color: #2a2a3a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 16px; text-align: center; }
+.ww-pose[hidden] { display: none; }
+.ww-pose canvas { width: min(100%, 300px); min-height: 0; object-fit: contain; }
+.ww-pose-name { font-size: 34px; font-weight: 700; line-height: 1.1; }
+.ww-pose-how { font-size: 21px; font-weight: 600; line-height: 1.25; }
 .ww-note { text-align: center; font-size: 15px; color: var(--accent); }
 .ww-note[hidden] { display: none; }
 .ww-canvas { display: block; width: 100%; height: 100%; border-radius: 18px; touch-action: none; }

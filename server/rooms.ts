@@ -25,7 +25,7 @@ import { EXTERNAL, externalEntry, parseExternalGames } from '../shared/games/ext
 import { PICK_EM, PICK_EM_COOP } from '../shared/games/pickEm';
 import { TRIVIA, TRIVIA_QUEST } from '../shared/games/trivia';
 import { STANDINGS_MS } from '../shared/timing';
-import { MICROGAMES, WOOCHAWARE, findMicrogame } from '../shared/games/woochaware';
+import { PLAYABLE, WOOCHAWARE, findMicrogame } from '../shared/games/woochaware';
 import { config, configuredExternalGames } from './config';
 import { removeFlag, saveFlag, type FlagRecord } from './flags';
 import { GAMES, findGame } from './games';
@@ -241,7 +241,7 @@ export class Room {
       games: GAMES.map((g) => g.info),
       debugMode: config.debugMode,
       woochaDebug: config.woochaDebug,
-      microgames: config.woochaware ? [...MICROGAMES] : [],
+      microgames: config.woochaware ? [...PLAYABLE] : [],
       wheelEntries: WHEEL_ENTRIES,
       settings: this.settings,
       session: this.session ? { round: this.session.round, totalRounds: this.session.totalRounds, paused: this.paused, holding: !!this.held } : null,

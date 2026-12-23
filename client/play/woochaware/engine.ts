@@ -2,7 +2,8 @@
 // and motion input. Every microgame draws in a fixed space scaled to fit the
 // phone: W x H, or LW x LH for games played with the phone held sideways.
 
-import { motion, screenAngle, sensorsLive } from '../motion';
+import type { Pic, PicValue } from '../../../shared/games/woochaware';
+import { elevation, motion, sensorsLive } from '../motion';
 
 export const W = 360;
 export const H = 560;
@@ -27,8 +28,21 @@ export interface Pointer {
  * laptop), dragging a finger stands in for them.
  */
 export interface MotionInput {
-  /** -1 to 1 on each axis, in the game's screen directions: right/down tilt is positive. */
+  /** -1 to 1 on each axis, with the top edge pointing at the TV: tipping right, and towards you, is positive. */
   tilt(): Pointer;
+  /** -1 to 1 on each axis: where the top edge points. Right and down are positive. */
+  point(): Pointer;
+  /** Radians the top edge has been raised (or lowered, below 0). */
+  pitch(): number;
+  /** Radians the wrist has been twisted, like turning a key: clockwise is positive. */
+  twist(): number;
+  /** Radians the phone's been turned any way at all from how it lay. */
+  turned(): number;
+  /** Knee bends so far, and whether one's under way. */
+  dips(): number;
+  dipping(): boolean;
+  /** Upward flicks so far. */
+  flicks(): number;
   /** Radians the phone has been turned, like a steering wheel: clockwise is positive. */
   steer(): number;
   /** Shakes so far (each back or forth counts). */
@@ -38,6 +52,9 @@ export interface MotionInput {
   /** True when the sensors are working. */
   readonly sensors: boolean;
 }
+
+/** How far a drag goes for each radian the phone would be raised or lowered. */
+const DRAG_PITCH = 130;
 
 /** What a microgame can see and do. */
 export interface MicroCtx {
@@ -59,6 +76,13 @@ export interface Micro {
   /** `dt` and `t` (time since play began) are in seconds. Keeps running after it's over, for animations. */
   update?(dt: number, t: number): void;
   draw(g: CanvasRenderingContext2D, t: number): void;
+  /**
+   * For microgames shown on the TV: everything `draw` needs that changes during play, sent there many
+   * times a second. `show` takes it back in, on a copy made from the same seed that never runs
+   * `update`. Numbers are smoothed on the way, so send anything that jumps (a count) as text.
+   */
+  state?(): PicValue[];
+  show?(s: PicValue[]): void;
   down?(p: Pointer): void;
   /** Only while a finger is down. */
   move?(p: Pointer): void;
@@ -84,6 +108,15 @@ export function seededRandom(seed: number): () => number {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+/** How far to point (degrees) for the edge of the picture. */
+const POINT_X = 18;
+const POINT_Y = 16;
+/** Pictures go to the TV this often. */
+const PIC_GAP_MS = 38;
+
+/** How far the phone's rolled over to the right, lying along its length. */
+const twistNow = () => Math.atan2(-motion.up.x, motion.up.z);
 
 /** Angle difference wrapped to -180..180 degrees. */
 const wrapDeg = (d: number) => ((((d + 180) % 360) + 360) % 360) - 180;
@@ -112,18 +145,26 @@ export class MicroRunner {
   /** Bumped on every load, so a frame loop left over from the last microgame stops itself. */
   private generation = 0;
   /** How the phone was held at the start, for measuring tilt and turn from. */
-  private base: { beta: number; gamma: number; steer: number; shakes: number } | null = null;
+  private base: { beta: number; gamma: number; alpha: number | null; elevation: number; twist: number; up: { x: number; y: number; z: number }; steer: number; shakes: number; dips: number; flicks: number } | null = null;
   /** Touch fallback for motion: where the finger went down and where it is now. */
   private anchor: Pointer | null = null;
   private finger: Pointer | null = null;
   private touchShakes = 0;
   private swipeDir = 0;
   private swipeTravel = 0;
+  /** The same for knee bends (down then up) and flicks (up). */
+  private touchDips = 0;
+  private touchFlicks = 0;
+  private lowest = 0;
+  private flicked = false;
+  private sentPicAt = 0;
 
   constructor(
     private readonly onResult: (won: boolean) => void,
     /** Called when the screen's shape changes (width / height). */
     private readonly onLayout: (aspect: number, sideways: boolean) => void = () => {},
+    /** Gets the picture for the TV, a couple of dozen times a second. */
+    private readonly onPic: (pic: Pic) => void = () => {},
   ) {
     this.canvas.className = 'ww-canvas';
     this.canvas.addEventListener('pointerdown', (e) => {
@@ -191,7 +232,17 @@ export class MicroRunner {
       this.anchor = this.finger = p;
       this.swipeDir = 0;
       this.swipeTravel = 0;
+      this.lowest = p.y;
+      this.flicked = false;
     } else if (kind === 'move' && this.finger) {
+      this.lowest = Math.max(this.lowest, p.y);
+      if (this.lowest - p.y > 45) {
+        if (this.lowest - this.anchor!.y > 45) this.touchDips++;
+        if (!this.flicked) this.touchFlicks++;
+        this.flicked = true;
+        this.anchor = p;
+        this.lowest = p.y;
+      }
       const dx = p.x - this.finger.x;
       if (dx !== 0) {
         const dir = Math.sign(dx);
@@ -212,7 +263,18 @@ export class MicroRunner {
   private baseline() {
     if (!sensorsLive()) return null;
     if (!this.base) {
-      this.base = { beta: motion.beta!, gamma: motion.gamma!, steer: this.gravityAngle(), shakes: motion.shakes };
+      this.base = {
+        beta: motion.beta!,
+        gamma: motion.gamma!,
+        alpha: motion.alpha,
+        elevation: elevation(),
+        twist: twistNow(),
+        up: { ...motion.up },
+        steer: this.gravityAngle(),
+        shakes: motion.shakes,
+        dips: motion.dips,
+        flicks: motion.flicks,
+      };
     }
     return this.base;
   }
@@ -239,10 +301,41 @@ export class MicroRunner {
         }
         const dB = wrapDeg(motion.beta! - base.beta) / TILT_RANGE;
         const dG = wrapDeg(motion.gamma! - base.gamma) / TILT_RANGE;
-        // Turn the phone's tilt into the game's screen directions.
-        const angle = runner.sideways ? 90 : screenAngle();
-        const [x, y] = angle === 90 ? [dB, -dG] : angle === 180 ? [-dG, -dB] : angle === 270 ? [-dB, dG] : [dG, dB];
+        // The player's watching the TV, so it goes by the phone, however its screen has turned.
+        return { x: clamp(dG, -1, 1), y: clamp(dB, -1, 1) };
+      },
+      point() {
+        const base = runner.baseline();
+        if (!base) return this.tilt();
+        const x = base.alpha === null || motion.alpha === null ? wrapRad(twistNow() - base.twist) / 0.5 : -wrapDeg(motion.alpha - base.alpha) / POINT_X;
+        const y = -((elevation() - base.elevation) * 180) / Math.PI / POINT_Y;
         return { x: clamp(x, -1, 1), y: clamp(y, -1, 1) };
+      },
+      pitch() {
+        const base = runner.baseline();
+        if (base) return elevation() - base.elevation;
+        return runner.anchor && runner.finger ? clamp((runner.anchor.y - runner.finger.y) / DRAG_PITCH, -1.5, 1.5) : 0;
+      },
+      twist() {
+        const base = runner.baseline();
+        return base ? wrapRad(twistNow() - base.twist) : this.steer();
+      },
+      turned() {
+        const base = runner.baseline();
+        if (!base) return Math.abs(this.pitch());
+        const { up } = motion;
+        return Math.acos(clamp(up.x * base.up.x + up.y * base.up.y + up.z * base.up.z, -1, 1));
+      },
+      dips() {
+        const base = runner.baseline();
+        return base ? motion.dips - base.dips : runner.touchDips;
+      },
+      dipping() {
+        return runner.baseline() ? motion.dipping : !!runner.anchor && runner.lowest - runner.anchor.y > 20;
+      },
+      flicks() {
+        const base = runner.baseline();
+        return base ? motion.flicks - base.flicks : runner.touchFlicks;
       },
       steer() {
         const base = runner.baseline();
@@ -273,7 +366,7 @@ export class MicroRunner {
     this.landscape = !!impl.landscape;
     this.base = null;
     this.anchor = this.finger = null;
-    this.touchShakes = 0;
+    this.touchShakes = this.touchDips = this.touchFlicks = 0;
     this.micro = null;
     this.resize();
     const ctx = {
@@ -311,6 +404,10 @@ export class MicroRunner {
       if (!this.ctx!.over && t * 1000 >= this.ctx!.durationMs) this.finish(this.survive);
       this.micro!.update?.(dt, t);
       this.render(t);
+      if (this.micro!.state && now - this.sentPicAt >= PIC_GAP_MS) {
+        this.sentPicAt = now;
+        this.onPic({ t, over: this.ctx!.finished, s: this.micro!.state().map((v) => (typeof v === 'number' ? Math.round(v * 1000) / 1000 : v)) });
+      }
       this.raf = requestAnimationFrame(frame);
     };
     this.raf = requestAnimationFrame(frame);
@@ -355,6 +452,65 @@ export class MicroRunner {
     this.generation++;
     window.removeEventListener('resize', this.resize);
     this.micro = null;
+  }
+}
+
+/** Still hands, for a copy that only gets drawn. */
+const NO_INPUT: MotionInput = {
+  sensors: false,
+  tilt: () => ({ x: 0, y: 0 }),
+  point: () => ({ x: 0, y: 0 }),
+  pitch: () => 0,
+  twist: () => 0,
+  turned: () => 0,
+  dips: () => 0,
+  dipping: () => false,
+  flicks: () => 0,
+  steer: () => 0,
+  shakes: () => 0,
+  jitter: () => 0,
+};
+
+/**
+ * The TV's copy of a player's microgame: made from the same seed, so it's laid out the same,
+ * and drawn from the pictures their phone sends rather than played.
+ */
+export class MicroMirror {
+  private readonly micro: Micro;
+  private readonly ctx: { over: boolean };
+  private prev: Pic | null = null;
+  private curr: Pic | null = null;
+  private currAt = 0;
+
+  constructor(impl: MicrogameImpl, level: number, durationMs: number, seed: number) {
+    this.ctx = { over: false };
+    const { ctx } = this;
+    this.micro = impl.create({ level, durationMs, rng: seededRandom(seed), input: NO_INPUT, win() {}, lose() {}, get over() { return ctx.over; } });
+  }
+
+  add(pic: Pic) {
+    if (this.curr && pic.t <= this.curr.t) return;
+    this.prev = this.curr ?? pic;
+    this.curr = pic;
+    this.currAt = performance.now();
+  }
+
+  /** Draws it in its own space (W x H, or LW x LH): scale `g` first. */
+  draw(g: CanvasRenderingContext2D) {
+    const { prev, curr } = this;
+    let t = 0;
+    if (prev && curr) {
+      const k = clamp((performance.now() - this.currAt) / Math.max(20, (curr.t - prev.t) * 1000), 0, 1);
+      t = prev.t + (curr.t - prev.t) * k;
+      this.ctx.over = curr.over !== null;
+      this.micro.show?.(curr.s.map((v, i) => {
+        const was = prev.s[i];
+        return typeof v === 'number' && typeof was === 'number' ? was + (v - was) * k : v;
+      }));
+    }
+    g.save();
+    this.micro.draw(g, t);
+    g.restore();
   }
 }
 

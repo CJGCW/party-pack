@@ -1,4 +1,4 @@
-// Microgames played by moving the phone: tilting, turning and gentle shaking.
+// Microgames played by moving the phone, and watched on the TV: tilting, turning and gentle shaking.
 // Each one also works by dragging a finger (see MotionInput), for phones without sensors.
 
 import {
@@ -84,6 +84,10 @@ export const roll: MicrogameImpl = {
           }
         }
       },
+      state: () => [ball.x, ball.y, fell, fallT],
+      show(s) {
+        [ball.x, ball.y, fell, fallT] = s as [number, number, typeof fell, number];
+      },
       draw(g) {
         fillBg(g, '#2e8b57', '#1f6b42');
         circle(g, goal.x, goal.y, holeR, '#0b1f12');
@@ -139,6 +143,11 @@ export const balance: MicrogameImpl = {
           ctx.lose();
         }
       },
+      state: () => [glass.x, glass.y, fallen, `${gust.angle}`, `${gust.until}`],
+      show(s) {
+        [glass.x, glass.y, fallen] = s as [number, number, boolean];
+        gust = { angle: Number(s[3]), until: Number(s[4]) };
+      },
       draw(g, t) {
         fillBg(g, '#5ec8f2', '#bde8ff');
         circle(g, cx, cy + 8, TRAY_R + 6, 'rgba(0,0,0,0.2)');
@@ -186,6 +195,10 @@ export const level: MicrogameImpl = {
         bubble.y += (ty - bubble.y) * k;
         held = Math.hypot(bubble.x, bubble.y) < ringR - 4 ? held + dt : 0;
         if (held >= hold) ctx.win();
+      },
+      state: () => [bubble.x, bubble.y, held],
+      show(s) {
+        [bubble.x, bubble.y, held] = s as number[];
       },
       draw(g) {
         fillBg(g, '#3b3185', '#1c1545');
@@ -245,9 +258,9 @@ export const search: MicrogameImpl = {
     return {
       update(dt) {
         if (ctx.over) return;
-        const tilt = ctx.input.tilt();
-        const tx = 180 + tilt.x * 170;
-        const ty = 280 + tilt.y * 260;
+        const aim = ctx.input.point();
+        const tx = 180 + aim.x * 170;
+        const ty = 280 + aim.y * 260;
         const k = Math.min(1, dt * 10);
         spot.x += (tx - spot.x) * k;
         spot.y += (ty - spot.y) * k;
@@ -256,6 +269,10 @@ export const search: MicrogameImpl = {
           found = true;
           ctx.win();
         }
+      },
+      state: () => [spot.x, spot.y, found],
+      show(s) {
+        [spot.x, spot.y, found] = s as [number, number, boolean];
       },
       draw(g) {
         fillBg(g, '#8b7cf6', '#5b4bc4');
@@ -305,13 +322,8 @@ export const ski: MicrogameImpl = {
     return {
       update(dt) {
         if (ctx.over) return;
-        const tilt = ctx.input.tilt();
-        skier.lean = tilt.x;
-        skier.x = clamp(skier.x + tilt.x * 380 * dt, 20, W - 20);
-        for (const tr of trees) {
-          tr.y -= speed * dt;
-          if (tr.y < -40) tr.y += H + 80;
-        }
+        skier.lean = clamp(ctx.input.steer() / 0.55, -1, 1);
+        skier.x = clamp(skier.x + skier.lean * 380 * dt, 20, W - 20);
         for (const gate of gates) {
           const before = gate.y;
           gate.y -= speed * dt;
@@ -327,9 +339,17 @@ export const ski: MicrogameImpl = {
           }
         }
       },
+      state: () => [skier.x, skier.lean, gates[0].y, `${passed}`, gates.map((gate) => gate.state).join()],
+      show(s) {
+        [skier.x, skier.lean] = s as number[];
+        passed = Number(s[3]);
+        const states = String(s[4]).split(',') as (typeof gates)[number]['state'][];
+        gates.forEach((gate, i) => Object.assign(gate, { y: (s[2] as number) + i * spacing, state: states[i] }));
+      },
       draw(g) {
         fillBg(g, '#f4f8ff', '#d6e6f5');
-        for (const tr of trees) emoji(g, '🌲', tr.x, tr.y, 50);
+        const slid = firstY - gates[0].y;
+        for (const tr of trees) emoji(g, '🌲', tr.x, ((((tr.y + 40 - slid) % (H + 80)) + H + 80) % (H + 80)) - 40, 50);
         for (const gate of gates) {
           if (gate.y < -40 || gate.y > H + 60) continue;
           const color = gate.state === 'passed' ? PALETTE.correct : gate.state === 'missed' ? PALETTE.danger : PALETTE.blue;
@@ -385,6 +405,9 @@ export const drive: MicrogameImpl = {
     const ROAD_BOTTOM = LH - 50;
     const car = { x: 110, y: LH / 2 };
     const cones: Pointer[] = [];
+    /** How far the road's rolled. A cone's `born` is where the road was when it appeared. */
+    let road = 0;
+    const born = new Map<Pointer, number>();
     let spawnIn = 0.5;
     let crashed = false;
     let wheel = 0;
@@ -392,6 +415,7 @@ export const drive: MicrogameImpl = {
       update(dt) {
         if (ctx.over) return;
         wheel = ctx.input.steer();
+        road += speed * dt;
         // Clockwise steers right, which on this sideways road is down the screen.
         car.y = clamp(car.y + clamp(wheel / 0.6, -1, 1) * 420 * dt, ROAD_TOP + 22, ROAD_BOTTOM - 22);
         spawnIn -= dt;
@@ -399,7 +423,9 @@ export const drive: MicrogameImpl = {
           spawnIn = every;
           // Aim some cones at where the car is, so sitting still doesn't work.
           const y = ctx.rng() < 0.5 ? car.y + rand(ctx.rng, -30, 30) : rand(ctx.rng, ROAD_TOP + 25, ROAD_BOTTOM - 25);
-          cones.push({ x: LW + 40, y: clamp(y, ROAD_TOP + 25, ROAD_BOTTOM - 25) });
+          const cone = { x: LW + 40, y: clamp(y, ROAD_TOP + 25, ROAD_BOTTOM - 25) };
+          cones.push(cone);
+          born.set(cone, road);
         }
         for (const c of cones) {
           c.x -= speed * dt;
@@ -409,11 +435,17 @@ export const drive: MicrogameImpl = {
           }
         }
       },
-      draw(g, t) {
+      state: () => [car.y, wheel, crashed, road, cones.filter((c) => c.x > -40).map((c) => `${Math.round(born.get(c)!)}:${Math.round(c.y)}`).join()],
+      show(s) {
+        [car.y, wheel, crashed, road] = s as [number, number, boolean, number];
+        const list = String(s[4]).split(',').filter(Boolean).map((c) => c.split(':').map(Number));
+        cones.splice(0, cones.length, ...list.map(([from, y]) => ({ x: LW + 40 - (road - from), y })));
+      },
+      draw(g) {
         fillBg(g, '#4caf6a', '#3f8a46', LH);
         roundRect(g, 0, ROAD_TOP, LW, ROAD_BOTTOM - ROAD_TOP, 0, '#555a66');
         g.fillStyle = '#ffffff';
-        const offset = ctx.over ? 0 : (t * speed) % 60;
+        const offset = road % 60;
         for (let x = -offset; x < LW; x += 60) g.fillRect(x, LH / 2 - 3, 32, 6);
         for (const c of cones) emoji(g, '🚧', c.x, c.y, 46);
         emoji(g, crashed ? '💥' : '🚗', car.x, car.y, 64, { flip: !crashed });
@@ -455,6 +487,10 @@ export const tea: MicrogameImpl = {
           verdict = 'perfect';
           ctx.win();
         }
+      },
+      state: () => [level, tip, verdict],
+      show(s) {
+        [level, tip, verdict] = s as [number, number, typeof verdict];
       },
       draw(g) {
         fillBg(g, '#f2d29b', '#d9a86a');
@@ -551,7 +587,7 @@ export const dial: MicrogameImpl = {
       update(dt) {
         clickT = Math.max(0, clickT - dt);
         if (ctx.over) return;
-        angle = ctx.input.steer() * GEAR;
+        angle = ctx.input.twist() * GEAR;
         held = aligned() ? held + dt : 0;
         if (held >= hold) {
           step++;
@@ -559,6 +595,11 @@ export const dial: MicrogameImpl = {
           clickT = 0.35;
           if (step >= count) ctx.win();
         }
+      },
+      state: () => [angle, held, clickT, `${step}`],
+      show(s) {
+        [angle, held, clickT] = s as number[];
+        step = Number(s[3]);
       },
       draw(g) {
         fillBg(g, '#4a4570', '#2c2366');
@@ -606,7 +647,7 @@ export const dial: MicrogameImpl = {
         }
         if (clickT > 0 && !ctx.over) label(g, 'CLICK!', 180, cy, 40, PALETTE.accent);
         if (ctx.over && step >= count) label(g, 'OPEN!', 180, 545, 40, PALETTE.accent);
-        else if (!ctx.over) label(g, step === 0 ? 'Turn your phone to spin the dial' : 'Now the next number!', 180, 545, 20, PALETTE.muted);
+        else if (!ctx.over) label(g, step === 0 ? 'Twist your wrist to spin the dial' : 'Now the next number!', 180, 545, 20, PALETTE.muted);
       },
     };
   },
@@ -629,6 +670,11 @@ export const ketchup: MicrogameImpl = {
           wiggle = 0.25;
           if (shakes >= need) ctx.win();
         }
+      },
+      state: () => [wiggle, `${shakes}`],
+      show(s) {
+        wiggle = s[0] as number;
+        shakes = Number(s[1]);
       },
       draw(g, t) {
         fillBg(g, '#ffe9b8', '#f4c77a');
@@ -683,6 +729,10 @@ export const spoon: MicrogameImpl = {
           dropped = 'jiggled';
           ctx.lose();
         }
+      },
+      state: () => [egg.x, egg.y, wobble, dropped],
+      show(s) {
+        [egg.x, egg.y, wobble, dropped] = s as [number, number, number, typeof dropped];
       },
       draw(g, t) {
         fillBg(g, '#6fbf73', '#3f8a46');
