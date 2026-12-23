@@ -1,5 +1,5 @@
 // The Wumble art gallery (client/gallery.html, at /gallery.html, linked from nowhere): every Wumble
-// trait idling, each kind of feet walking, the backdrops, and buttons for the cheer and head-shake
+// and robot trait idling, each kind of feet walking, the backdrops, and buttons for the cheer and head-shake
 // animations.
 import { wumble } from '../../shared/critters';
 import { SCENE_THEMES, type SceneTheme } from '../../shared/sceneArt';
@@ -20,7 +20,8 @@ function render() {
     t[trait] = 2;
     return tile(wumble(t));
   });
-  stage.replaceChildren(h('div', { class: 'sp-label' }, 'Every trait (tap to pick)'), grid(5, ...all), h('div', { class: 'sp-label' }, 'Clue chips'), grid(6, ...plain));
+  const bots = rows.slice(0, 2).flat().map((t) => tile({ k: 'b', t }));
+  stage.replaceChildren(h('div', { class: 'sp-label' }, 'Every trait (tap to pick)'), grid(5, ...all), h('div', { class: 'sp-label' }, 'Clue chips'), grid(6, ...plain), h('div', { class: 'sp-label' }, 'Robot cousins'), grid(5, ...bots));
 }
 
 const mood = (kind: string) => {

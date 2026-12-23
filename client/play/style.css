@@ -744,9 +744,10 @@ button.server-link { margin-top: 32px; width: 100%; font-size: 16px; }
 .standings-next { font-size: 20px; font-weight: 700; }
 /*
  * Room for the bars pinned to the bottom (the flag box, the give-up button), so they never cover
- * a game: full-height game screens take --bars off their height.
+ * a game: full-height game screens take --bars off their height, and the body grows with taller
+ * ones so they can scroll clear.
  */
-body { --bars: 0px; padding-bottom: var(--bars); }
+body { --bars: 0px; height: auto; min-height: 100%; padding-bottom: var(--bars); }
 body.has-flag-bar { --bars: 56px; }
 body.has-give-up { --bars: 76px; }
 body.has-flag-bar.has-give-up { --bars: 128px; }
@@ -1155,6 +1156,7 @@ body.gave-up #app { opacity: 0.4; pointer-events: none; filter: grayscale(0.5); 
 .cr-pips, .cr-hearts { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; min-height: 14px; }
 .cr-pips span { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--muted); box-sizing: border-box; }
 .cr-pips span.on { background: #ffd166; border-color: #ffd166; }
+.cr-pips span.lost { background: var(--danger); border-color: var(--danger); opacity: 0.6; }
 .cr-hearts span { font-size: 16px; line-height: 1; color: var(--empty); }
 .cr-hearts span.on { color: var(--danger); }
 .cr-grid { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); gap: 5px; }
@@ -1167,11 +1169,6 @@ body.gave-up #app { opacity: 0.4; pointer-events: none; filter: grayscale(0.5); 
 .cr-tile.dim { opacity: 0.3; }
 .cr-badge { position: absolute; right: 2px; top: 1px; font-size: 11px; font-weight: 700; color: var(--danger); text-shadow: 0 0 3px #140f2e; }
 .cr-topping { font-size: 30px; line-height: 1.3; }
-.cr-door { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 96px; padding: 6px; background: #3a2a1c; border: 3px solid #8a6a44; box-shadow: none; border-radius: 12px 12px 4px 4px; }
-.cr-door b { font-size: 20px; }
-.cr-door.dim { opacity: 0.4; }
-.cr-door .cr-grid { width: 100%; gap: 1px; }
-.cr-door svg { display: block; width: 100%; }
 .cr-go { font-size: 22px; padding: 12px 6px; background: var(--accent); color: var(--bg); box-shadow: none; }
 .cr-go.secondary { background: var(--panel-light); color: var(--text); font-size: 18px; }
 .cr-go:disabled { opacity: 0.45; }
@@ -1188,27 +1185,104 @@ body.gave-up #app { opacity: 0.4; pointer-events: none; filter: grayscale(0.5); 
 .cr-reply.yum { color: #4cd37a; }
 .cr-log { display: flex; flex-direction: column; gap: 3px; }
 .cr-board { display: block; width: 100%; max-height: 50dvh; touch-action: manipulation; }
-.cr-pair { display: flex; background: var(--panel); border-radius: 8px; padding: 2px; }
+.cr-pair { display: flex; background: var(--day); border-radius: 8px; padding: 2px; }
 .cr-pair svg { width: 50%; }
 .cr-rule { height: 2px; background: var(--panel-light); }
-.cr-ladder { display: flex; align-items: center; justify-content: center; gap: 4px; }
-.cr-ladder svg { width: 44px; height: 44px; }
-.cr-gap { width: 44px; text-align: center; font-size: 26px; color: var(--muted); }
+.cr-ladder { display: flex; align-items: center; justify-content: center; gap: 4px; background: var(--day); border-radius: 10px; }
+.cr-ladder svg { width: 52px; height: 52px; margin: 0 -3px; }
+.cr-gap { width: 44px; text-align: center; font-size: 26px; color: #5a5280; }
 .cr-lenses { text-align: center; font-size: 28px; line-height: 1; letter-spacing: 6px; }
 .cr-tile.good .cr-badge { color: #4cd37a; }
-.cr-then { font-size: 22px; color: var(--muted); }
+.cr-then { font-size: 22px; color: #5a5280; }
+.cr-goal { display: flex; align-items: center; gap: 8px; background: rgba(20, 15, 46, 0.72); border-radius: 12px; padding: 8px 8px 8px 12px; }
+.cr-brief { flex: 1; font-size: 15px; line-height: 1.3; font-weight: 500; color: #fff; text-align: left; }
+.cr-help { flex: none; width: 44px; height: 44px; padding: 0; border-radius: 50%; font-size: 22px; background: var(--accent); color: var(--bg); box-shadow: none; }
+.cr-how { background: var(--panel); border-radius: 16px; padding: 16px 18px; font-size: 18px; line-height: 1.35; }
+.cr-how[hidden], .cr-stage[hidden] { display: none; }
+.cr-how b { font-size: 22px; color: var(--accent); }
+.cr-how ol { margin: 10px 0 16px; padding-left: 24px; text-align: left; font-weight: 500; }
+.cr-how li { margin-bottom: 8px; }
+.cr-how .cr-go { width: 100%; }
+.cr .ra-status { background: rgba(20, 15, 46, 0.6); border-radius: 10px; padding: 3px 8px; align-self: center; color: #fff; }
+.cr .ra-status.good { color: #8df0a8; }
+.cr .ra-status.bad { color: #ffb0b9; }
+.cr .ra-status:empty { background: none; }
+/* A labelled patch for one group of things. */
+.cr-box { background: rgba(20, 15, 46, 0.72); border-radius: 12px; padding: 6px 8px 8px; }
+.cr-box > b { display: block; margin-bottom: 4px; font-size: 14px; font-weight: 600; color: #e6e0ff; text-align: left; }
+.cr-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cr-none { font-size: 14px; font-weight: 500; color: var(--muted); text-align: center; padding: 6px 0; }
+/* Two Doors */
+.cr-doorway { display: flex; flex-direction: column; gap: 4px; min-height: 172px; padding: 6px; border-radius: 14px 14px 6px 6px; border: 4px solid #8a5a34; background: var(--day); box-shadow: none; color: #3b2f66; justify-content: flex-start; }
+.cr-doorway b { font-size: 20px; line-height: 1.1; color: #3b2f66; }
+.cr-doorway span { font-size: 14px; font-weight: 500; }
+.cr-doorway .cr-grid { width: 100%; gap: 1px; }
+.cr-doorway svg { display: block; width: 100%; }
+.cr-doorway.ready { border-color: var(--accent); }
+.cr-doorway.dim { opacity: 0.45; }
+/* Picky Eater */
+.cr-plates { display: flex; flex-direction: column; gap: 4px; }
+.cr-plate { background: #fff8e7; border-radius: 999px; font-size: 22px; line-height: 1.35; text-align: center; padding: 0 6px; }
+.cr-box.more > b { color: #ffd166; }
+.cr-box.yuck > b { color: #ff9aa6; }
+.cr-mood { position: absolute; left: 0; right: 0; bottom: 0; font-size: 13px; line-height: 1.2; font-weight: 700; color: #0d6b38; text-align: center; background: rgba(255, 255, 255, 0.82); border-radius: 0 0 7px 7px; }
+/* Lens Lab */
+.cr-lens { position: relative; padding: 2px; border-radius: 50%; aspect-ratio: 1; background: #d9f6ff; border: 4px solid #8c93ad; box-shadow: none; overflow: hidden; }
+.cr-lens svg { display: block; width: 100%; }
+.cr-lens.next { border-color: #ff9430; border-style: dashed; }
+.cr-lens.on { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent); }
+.cr-lens.used { opacity: 0.25; }
+.cr-side { display: flex; align-items: center; gap: 4px; background: var(--day); border-radius: 12px; padding: 4px 6px; }
+.cr-side > svg { width: 62px; height: 62px; flex: none; }
+.cr-side .cr-lens, .cr-slot { width: 48px; flex: none; }
+.cr-slot { height: 48px; padding: 0; border-radius: 50%; border: 3px dashed #7d75a6; background: none; box-shadow: none; color: #5a5280; font-size: 22px; }
+.cr-side .cr-says { flex: 1; font-size: 14px; color: #3b2f66; text-align: left; font-weight: 600; }
+.cr-result { display: flex; align-items: center; justify-content: center; gap: 6px; background: var(--day); border: 3px solid #d3364f; border-radius: 12px; padding: 2px; color: #b3152f; font-size: 26px; }
+.cr-result.good { border-color: #2f9a58; color: #0d6b38; }
+.cr-result svg { width: 58px; height: 58px; }
+.cr-picture { width: 110px; margin: 0 auto; background: var(--day); border: 6px solid #c79b3b; border-radius: 10px; }
+.cr-picture svg { display: block; width: 100%; }
+/* Stepping Stones' turtles */
+.cr-lens.fixed:disabled { opacity: 1; }
+.cr-slot.blank { display: grid; place-items: center; }
+.cr-eater { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.cr-eater > .cr-tile { width: 76px; margin: 0 auto; }
+.cr-bin { display: flex; flex-wrap: wrap; gap: 4px; }
+.cr-bin .cr-plate, .cr-eater .cr-plate { font-size: 18px; padding: 0 8px; }
+.cr-bin .cr-none { width: 100%; }
+.cr-perch { border: 2px dashed #7d75a6; border-radius: 8px; min-height: 40px; }
+.cr-stone { aspect-ratio: 1; padding: 0; font-size: 16px; font-weight: 700; border-radius: 12px; border: 2px solid #8f88b5; background: #b9b3d6; color: #3b2f66; box-shadow: none; }
+.cr-stone.ready { border-color: var(--accent); background: #fff3c4; }
+.cr-stone.no { background: #f2b9bd; }
+.cr-stone:disabled { opacity: 0.7; }
+.cr-clock { text-align: center; font-size: 17px; font-weight: 600; background: rgba(20, 15, 46, 0.72); border-radius: 12px; padding: 5px 8px; }
+.cr-tower { padding: 5px 5px 2px; border: 3px solid transparent; border-radius: 10px; background: #8a5a34; box-shadow: none; color: #fff; font-size: 14px; }
+.cr-tower svg { display: block; width: 100%; }
+.cr-tower.on { border-color: var(--accent); }
+.cr-tile.cr-framed { border-radius: 6px; border-color: #c79b3b; }
+.cr-tile.cr-framed.on { border-color: var(--accent); }
+.cr-board.cr-tall { max-height: none; }
+.cr-tile.turtle { background: linear-gradient(180deg, #a9dfe8, #5fb3c4); }
+.cr-tile.turtle .cr-mood { color: #083a46; }
+
 /* Wumbles' storybook art (shared/critterArt.ts): idle bobbing, blinking and wobbling, and a hop or a head shake when something happens. Periods match PERIODS there. */
-.cr-tile { background: radial-gradient(ellipse 46% 16% at 50% 88%, #5d8a45 0 98%, transparent 100%), linear-gradient(180deg, #4a3f86, #355f6b); }
+/* Daylight behind them, so purple Wumbles stand out. */
+.cr { --day: linear-gradient(180deg, #c9eef2, #ffe7b8); }
+.cr-tile { background: radial-gradient(ellipse 46% 16% at 50% 88%, #5d8a45 0 98%, transparent 100%), var(--day); }
 .cr-tile svg, .cr-customer svg, .cr-board { overflow: visible; }
 .cr-tile { background-origin: border-box; background-repeat: no-repeat; }
-.cr-tile.on { background: radial-gradient(ellipse 46% 16% at 50% 88%, #74a857 0 98%, transparent 100%), linear-gradient(180deg, #6a5aa8, #3f7480); }
+.cr-tile.on { background: radial-gradient(ellipse 46% 16% at 50% 88%, #74a857 0 98%, transparent 100%), linear-gradient(180deg, #ffffff, #fff3c4); box-shadow: 0 0 0 2px #7a4a00, 0 3px 0 #0f0b28; }
+.cr-tile .cr-badge { color: #b3152f; text-shadow: 0 0 3px #fff, 0 0 3px #fff; }
+.cr-tile.good .cr-badge { color: #0d6b38; }
 .cr-tile.cr-topping { background: linear-gradient(180deg, var(--panel-light), var(--empty)); }
-.cw-bob, .cw-hat, .cw-eyes, .cw-spin, .cw-boing, .cw-hop { transform-box: fill-box; }
+.cw-bob, .cw-hat, .cw-eyes, .cw-spin, .cw-boing, .cw-hop, .cw-prop, .cw-flame { transform-box: fill-box; }
 .cw-bob { transform-origin: 50% 100%; animation: cw-bob 2.4s ease-in-out infinite; }
 .cw-hat { transform-origin: 50% 100%; animation: cw-wobble 3s ease-in-out infinite; }
 .cw-eyes { transform-origin: center; animation: cw-blink 4.5s infinite; }
 .cw-spin { transform-origin: center; animation: cw-spin 1.6s linear infinite; }
 .cw-boing { transform-origin: 50% 100%; animation: cw-boing 1.2s ease-in-out infinite; }
+.cw-prop { transform-origin: center; animation: cw-prop 0.9s linear infinite; }
+.cw-flame { transform-origin: 50% 0; animation: cw-flame 0.35s ease-in-out infinite; }
 .cw-hop { transform-origin: 50% 100%; }
 .cr-tile.on .cw-hop { animation: cw-excited 0.5s ease-in-out infinite; }
 .cw-cheer .cw-hop { animation: cw-hop 0.65s ease-out; }
@@ -1217,6 +1291,8 @@ body.gave-up #app { opacity: 0.4; pointer-events: none; filter: grayscale(0.5); 
 @keyframes cw-wobble { 0%, 100% { transform: rotate(-5deg); } 50% { transform: rotate(5deg); } }
 @keyframes cw-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(0.08); } }
 @keyframes cw-spin { to { transform: rotate(360deg); } }
+@keyframes cw-prop { 0%, 100% { transform: scaleX(1); } 50% { transform: scaleX(0.15); } }
+@keyframes cw-flame { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.75); } }
 @keyframes cw-boing { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.8); } }
 @keyframes cw-excited { 0%, 100% { transform: translateY(0) scale(1.06, 0.94); } 50% { transform: translateY(-9px) scale(0.96, 1.05); } }
 @keyframes cw-hop { 0% { transform: translateY(0) scale(1.18, 0.82); } 35% { transform: translateY(-20px) scale(0.9, 1.12); } 70% { transform: translateY(0) scale(1.14, 0.86); } 100% { transform: none; } }
@@ -1249,15 +1325,15 @@ body.gave-up #app { opacity: 0.4; pointer-events: none; filter: grayscale(0.5); 
 @keyframes cw-splay { 0%, 70%, 100% { transform: none; } 35% { transform: rotate(calc(var(--dir) * -16deg)); } 80% { transform: rotate(calc(var(--dir) * 5deg)); } }
 @keyframes cw-splay-loop { 0%, 100% { transform: none; } 50% { transform: rotate(calc(var(--dir) * -14deg)); } }
 @keyframes cw-stamp { 0%, 100% { transform: none; } 25%, 75% { transform: translateY(-4px) rotate(calc(var(--dir) * -10deg)); } 50% { transform: none; } }
-/* Springs squash from the ground up, so the body rides their tops (21.5 units tall: down by (1 - scale) x 21.5). */
+/* Springs squash from the ground up, so the body rides their tops (26 units tall: down by (1 - scale) x 26). */
 .cw-f2 + .cw-top { animation: cw-ride 1.2s ease-in-out infinite; }
 .cw-cheer .cw-f2 + .cw-top { animation: cw-ride-hop 0.65s ease-out; }
 .cr-tile.on .cw-f2 + .cw-top { animation: cw-ride-loop 0.5s ease-in-out infinite; }
 .cw-walk .cw-f2 + .cw-top { animation: cw-ride-loop 0.45s ease-in-out infinite; }
-@keyframes cw-ride { 0%, 100% { transform: none; } 50% { transform: translateY(4.3px); } }
-@keyframes cw-ride-hop { 0% { transform: translateY(9.7px); } 35% { transform: translateY(-8.6px); } 70% { transform: translateY(10.8px); } 85% { transform: translateY(-3.2px); } 100% { transform: none; } }
-@keyframes cw-ride-loop { 0%, 100% { transform: translateY(8.6px); } 50% { transform: translateY(-7.5px); } }
-@media (prefers-reduced-motion: reduce) { .cw-bob, .cw-hat, .cw-eyes, .cw-spin, .cw-boing, .cw-hop, .cw-foot, .cw-top { animation: none !important; } }
+@keyframes cw-ride { 0%, 100% { transform: none; } 50% { transform: translateY(5.2px); } }
+@keyframes cw-ride-hop { 0% { transform: translateY(11.7px); } 35% { transform: translateY(-10.4px); } 70% { transform: translateY(13px); } 85% { transform: translateY(-3.9px); } 100% { transform: none; } }
+@keyframes cw-ride-loop { 0%, 100% { transform: translateY(10.4px); } 50% { transform: translateY(-9.1px); } }
+@media (prefers-reduced-motion: reduce) { .cw-bob, .cw-hat, .cw-eyes, .cw-spin, .cw-boing, .cw-prop, .cw-flame, .cw-hop, .cw-foot, .cw-top { animation: none !important; } }
 
 
 /* ---------- The house style: chunky, lit from above, as on the TV ---------- */

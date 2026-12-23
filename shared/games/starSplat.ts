@@ -101,7 +101,7 @@ export function wallSize(level: number) {
 export const TARGET_STARS = [1, 1, 2, 2, 2, 2, 3, 3];
 export const TOTAL_STARS = TARGET_STARS.reduce((a, b) => a + b, 0);
 /** Balls per wall, and time per wall, at each level (1 to 4). */
-export const AMMO = [13, 14, 15, 16];
+export const AMMO = [15, 15, 15, 16];
 export const WALL_MS = [120_000, 150_000, 180_000, 210_000];
 
 // ---- Scoring -------------------------------------------------------------------------------

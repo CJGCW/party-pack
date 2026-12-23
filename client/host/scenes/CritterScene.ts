@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { piecePrims, type CritterHostView, type CritterProgress, type Piece, type Prim, type StageGroup } from '../../../shared/critters';
+import { STANDALONE_BOX, standaloneSvg } from '../../../shared/critterArt';
+import { piecePrims, type CritterHostView, type CritterProgress, type Piece, type Prim, type StageGroup, type Traits } from '../../../shared/critters';
 import { GOLD, ball, glow } from '../art';
 import { GameHud } from '../hud';
 import { listen, net } from '../net';
@@ -14,6 +15,12 @@ const MAX_CELL = 170;
 const CARDS_TOP = 660;
 const CARD_H = 170;
 const CARDS_PER_ROW = 4;
+/** Each Wumble's and robot's picture, this many pixels across. */
+const ART_PX = 384;
+/** Labels on the daylight panel. */
+const DAY_TEXT = '#3b2f66';
+/** Pictures still loading, for the whole game, so none's asked for twice. */
+const loading = new Set<string>();
 
 /**
  * The TV for every Wumble puzzle: the puzzle's Wumbles and clues, and how everyone's doing. Nobody's
@@ -29,6 +36,8 @@ export class CritterScene extends Phaser.Scene {
   private stageLayer!: Phaser.GameObjects.Container;
   private cardLayer!: Phaser.GameObjects.Container;
   private overlay!: Phaser.GameObjects.Container;
+  /** Which drawing of the stage this is, so a picture that loads late doesn't land on the next one. */
+  private drawing = 0;
 
   constructor() {
     super(CritterScene.KEY);
@@ -39,7 +48,7 @@ export class CritterScene extends Phaser.Scene {
     this.phaseKey = '';
     addBackdrop(this);
     this.hud = new GameHud(this, '');
-    panel(this, STAGE.x - 24, STAGE.y - 4, STAGE.w + 48, STAGE.h + 8, 0x1a1442, 0.6);
+    this.addDaylight(STAGE.x - 24, STAGE.y - 4, STAGE.w + 48, STAGE.h + 8);
     this.stageLayer = this.add.container(0, 0);
     this.cardLayer = this.add.container(0, 0);
     this.overlay = this.add.container(0, 0).setDepth(50);
@@ -81,6 +90,7 @@ export class CritterScene extends Phaser.Scene {
 
   /** The groups in a row, sized so the lot fits. */
   private drawStage(groups: StageGroup[]) {
+    this.drawing++;
     this.stageLayer.removeAll(true);
     const shape = groups.map((g) => {
       const cols = Math.max(1, Math.min(g.cols ?? g.pieces.length, g.pieces.length || 1));
@@ -100,9 +110,51 @@ export class CritterScene extends Phaser.Scene {
     groups.forEach((group, i) => {
       const { cols, rows, label } = shape[i];
       const top = STAGE.y + (anyLabel ? LABEL_H : 0) + (room - rows * cell) / 2;
-      if (label) this.stageLayer.add(text(this, x + (cols * cell) / 2, top - 30, label, 36, COLORS.muted, { fontStyle: '700' }));
+      if (label) this.stageLayer.add(text(this, x + (cols * cell) / 2, top - 30, label, 36, DAY_TEXT, { fontStyle: '700' }));
       group.pieces.forEach((piece, n) => this.drawPiece(piece, x + ((n % cols) + 0.5) * cell, top + (Math.floor(n / cols) + 0.5) * cell, cell * 0.92));
       x += cols * cell + GROUP_GAP;
+    });
+  }
+
+  /** The puzzle's panel: a daylight sky, so purple Wumbles stand out. */
+  private addDaylight(x: number, y: number, w: number, h: number) {
+    if (!this.textures.exists('cw-day')) {
+      const tex = this.textures.createCanvas('cw-day', w, h)!;
+      const c = tex.getContext();
+      const sky = c.createLinearGradient(0, 0, 0, h);
+      sky.addColorStop(0, '#c9eef2');
+      sky.addColorStop(1, '#ffe7b8');
+      c.fillStyle = sky;
+      c.beginPath();
+      c.roundRect(0, 0, w, h, 24);
+      c.fill();
+      tex.refresh();
+    }
+    this.add.image(x, y, 'cw-day').setOrigin(0);
+  }
+
+  /** Calls `then` once a Wumble's or robot's picture is ready to use. */
+  private withArt(kind: 'w' | 'b', t: Traits, then: (key: string) => void) {
+    const key = `cw-${kind}-${t.join('_')}`;
+    if (this.textures.exists(key)) return then(key);
+    const drawing = this.drawing;
+    this.textures.once(Phaser.Textures.Events.ADD_KEY + key, () => {
+      loading.delete(key);
+      if (this.sys.isActive() && drawing === this.drawing) then(key);
+    });
+    if (loading.has(key)) return;
+    loading.add(key);
+    this.textures.addBase64(key, `data:image/svg+xml;base64,${btoa(standaloneSvg(kind, t, ART_PX))}`);
+  }
+
+  private drawArt(kind: 'w' | 'b', piece: Piece, x: number, y: number, size: number) {
+    this.withArt(kind, piece.t!, (key) => {
+      const px = (size * STANDALONE_BOX) / 100;
+      const art = this.add.image(x, y + px / 2, key).setOrigin(0.5, 1).setDisplaySize(px, px).setAlpha(piece.dim ? 0.3 : 1);
+      this.stageLayer.add(art);
+      // Breathing, each starting somewhere different.
+      const breathing = this.tweens.add({ targets: art, scaleY: art.scaleY * 0.97, duration: 1200, delay: Phaser.Math.Between(0, 1200), yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      art.once(Phaser.GameObjects.Events.DESTROY, () => breathing.remove());
     });
   }
 
@@ -117,9 +169,10 @@ export class CritterScene extends Phaser.Scene {
       glow(g, 0, 0, 70, GOLD);
       g.lineStyle(5, GOLD, 1).strokeCircle(0, 0, 49);
     }
-    for (const p of piecePrims(piece)) this.drawPrim(g, p);
     g.setAlpha(piece.dim ? 0.3 : 1);
     this.stageLayer.add(g);
+    if (piece.k === 'w' || piece.k === 'b') this.drawArt(piece.k, piece, x, y, size);
+    else for (const p of piecePrims(piece)) this.drawPrim(g, p);
   }
 
   private drawPrim(g: Phaser.GameObjects.Graphics, p: Prim) {
@@ -157,6 +210,8 @@ export class CritterScene extends Phaser.Scene {
     for (let i = 0; i < p.goal; i++) {
       const cx = x + 24 + step * (i + 0.5);
       if (i < p.got) ball(pips, cx, y + 84, step * 0.34, GOLD);
+      // Whoever won't be getting through is crossed out, from the far end.
+      else if (i >= p.goal - p.lost) ball(pips, cx, y + 84, step * 0.34, hex(COLORS.danger));
       else pips.lineStyle(2, hex(COLORS.muted), 0.5).strokeCircle(cx, y + 84, step * 0.34);
     }
     o.add(pips);

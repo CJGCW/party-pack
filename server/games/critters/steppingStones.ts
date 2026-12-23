@@ -1,164 +1,210 @@
-import { TILE_OPTIONS, type Piece, type Traits } from '../../../shared/critters';
-import { STEPPING_STONES, STONES_LEVELS, type StonesState } from '../../../shared/games/critterGames';
-import { critterGame, pickOne, randInt, shuffled, type Board } from './engine';
+import { TILE_OPTIONS, wumble, type Piece, type Traits } from '../../../shared/critters';
+import { PARTY, STEPPING_STONES, STONES_LEVELS, STONES_SIZE as N, TURTLE_TRIPS, type Shell, type StonesState } from '../../../shared/games/critterGames';
+import { critterGame, randInt, randomParty, shuffled, type Board } from './engine';
 
-/** One beat of the hidden pattern: what a stone must have. */
-export interface StonesBeat {
-  trait: number;
-  value: number;
-}
 export interface StonesPuzzle {
-  rows: number;
-  cols: number;
-  /** By cell: the stone as it starts, or null for a rock. */
-  tiles: (Traits | null)[];
-  /** The board with the stones out of place put back: the route holds on this one. */
-  solved: (Traits | null)[];
-  /** Repeats across the board: the first stone fits the first beat, and so on. */
-  pattern: StonesBeat[];
-  /** A way across that fits, left to right (on `solved`). */
-  route: number[];
+  party: Traits[];
+  /** The stones as they start, and with every gap mended. */
+  tiles: Traits[];
+  solved: Traits[];
+  /** One for each shape, colour and mark. */
+  turtles: Shell[];
+  /** By turtle: whether there's a way across for them on `solved`. */
+  crosses: boolean[];
+  /** Swaps that mend the gaps. */
+  fixes: [number, number][];
+  /** By crab: the shape it walks on, and where it starts. */
+  crabs: { shape: number; at: number }[];
   swaps: number;
 }
 interface StonesBoard extends Board {
-  path: number[];
-  /** By step: stones already tried there that didn't hold. */
-  missed: number[][];
-  /** This player's board, once they've swapped anything. */
-  tiles: (Traits | null)[] | null;
+  tiles: Traits[];
+  trips: number[];
+  crabs: number[];
   swapsLeft: number;
+  last: StonesState['last'];
 }
 
-const randomTile = (): Traits => [randInt(TILE_OPTIONS), randInt(TILE_OPTIONS), randInt(TILE_OPTIONS)];
+export const TURTLES: Shell[] = TILE_OPTIONS.flatMap((n, trait) => Array.from({ length: n }, (_, value) => ({ trait, value })));
 
-/** A wiggly way across the board, left to right. */
-function wiggle(rows: number, cols: number) {
-  const route: number[] = [];
-  let row = randInt(rows);
-  for (let col = 0; col < cols; col++) {
-    route.push(row * cols + col);
-    if (col === cols - 1) break;
-    const side = row + (Math.random() < 0.5 ? -1 : 1);
-    if (Math.random() < 0.6 && side >= 0 && side < rows) {
-      row = side;
-      route.push(row * cols + col);
+/** The shortest way from a turtle's first stones to the far side, or as far as it gets if there isn't one. Crabs go down instead of across. */
+export function trip(tiles: Traits[], shell: Shell, blocked: number[] = [], from: number[] = Array.from({ length: N }, (_, r) => r * N), down = false): { path: number[]; across: boolean } {
+  const holds = (c: number) => tiles[c][shell.trait] === shell.value && !blocked.includes(c);
+  const far = (c: number) => (down ? Math.floor(c / N) : c % N);
+  const came = new Map<number, number>();
+  const queue = from.filter(holds);
+  queue.forEach((c) => came.set(c, -1));
+  let furthest = queue[0];
+  let across = false;
+  for (let i = 0; i < queue.length && !across; i++) {
+    const cell = queue[i];
+    if (far(furthest) < far(cell)) furthest = cell;
+    if (far(cell) === N - 1) {
+      across = true;
+      furthest = cell;
+      break;
+    }
+    for (const n of [cell % N < N - 1 ? cell + 1 : -1, cell % N ? cell - 1 : -1, cell - N, cell + N]) {
+      if (n < 0 || n >= N * N || came.has(n) || !holds(n)) continue;
+      came.set(n, cell);
+      queue.push(n);
     }
   }
-  return route;
+  const path: number[] = [];
+  for (let c = furthest; c !== undefined && c !== -1; c = came.get(c)!) path.unshift(c);
+  return { path, across };
 }
 
-/** Whether a stone holds as the step-th of a crossing. */
-export function fitsPattern(pattern: StonesBeat[], step: number, tile: Traits) {
-  const beat = pattern[step % pattern.length];
-  return tile[beat.trait] === beat.value;
+/** `n` ways across that never share a stone, wiggling inside a band of rows each. */
+function waysAcross(n: number): number[][] {
+  const edges = Array.from({ length: n + 1 }, (_, i) => Math.round((i * N) / n));
+  return Array.from({ length: n }, (_, i) => {
+    const [top, bottom] = [edges[i], edges[i + 1]];
+    const route: number[] = [];
+    let row = top + randInt(bottom - top);
+    for (let col = 0; col < N; col++) {
+      route.push(row * N + col);
+      if (col === N - 1 || Math.random() < 0.45) continue;
+      const to = top + randInt(bottom - top);
+      while (row !== to) {
+        row += Math.sign(to - row);
+        route.push(row * N + col);
+      }
+    }
+    return route;
+  });
 }
-
-/** Are two cells side by side, or one above the other? */
-function touching(a: number, b: number, cols: number) {
-  return Math.abs(Math.floor(a / cols) - Math.floor(b / cols)) + Math.abs((a % cols) - (b % cols)) === 1;
-}
-
-/** Swaps `count` route stones with a neighbour off the route, so the way across needs the wand. */
-function scramble(tiles: (Traits | null)[], pattern: StonesBeat[], route: number[], cols: number, count: number) {
-  const out = [...tiles];
-  let left = count;
-  for (const step of shuffled(route.map((_, i) => i).slice(1))) {
-    if (!left) break;
-    const cell = route[step];
-    const beside = tiles.map((_, c) => c).filter((c) => touching(c, cell, cols) && !route.includes(c) && out[c] === tiles[c] && out[c] && !fitsPattern(pattern, step, out[c]!));
-    if (!beside.length || out[cell] !== tiles[cell]) continue;
-    const other = pickOne(beside);
-    [out[cell], out[other]] = [out[other], out[cell]];
-    left--;
-  }
-  return out;
-}
+const turned = (cell: number) => (cell % N) * N + Math.floor(cell / N);
+const swapped = (tiles: Traits[], a: number, b: number) => tiles.map((t, i) => (i === a ? tiles[b] : i === b ? tiles[a] : t));
 
 export function makeStones(level: number): StonesPuzzle {
-  const { rows, cols, beats, mixed, rocks, swaps } = STONES_LEVELS[level - 1];
-  const traits = shuffled([0, 1, 2]);
-  const values = shuffled(Array.from({ length: TILE_OPTIONS }, (_, i) => i));
-  const pattern = Array.from({ length: beats }, (_, i) => ({ trait: mixed ? traits[i] : traits[0], value: values[i] }));
-  const tiles: (Traits | null)[] = Array.from({ length: rows * cols }, randomTile);
-  const route = wiggle(rows, cols);
-  route.forEach((cell, step) => {
-    const tile = randomTile();
-    const beat = pattern[step % beats];
-    tile[beat.trait] = beat.value;
-    tiles[cell] = tile;
-  });
-  const free = shuffled(tiles.map((_, i) => i).filter((c) => !route.includes(c)));
-  for (const cell of free.slice(0, rocks)) tiles[cell] = null;
-  const scrambled = scramble(tiles, pattern, route, cols, swaps);
-  // Now and then a route has no stones to swap with: deal again.
-  if (scrambled.filter((t, c) => t !== tiles[c]).length !== swaps * 2) return makeStones(level);
-  return { rows, cols, tiles: scrambled, solved: tiles, pattern, route, swaps };
+  const { cut, swaps, crabs: crabCount } = STONES_LEVELS[level - 1];
+  for (;;) {
+    const solved: Traits[] = Array.from({ length: N * N }, () => TILE_OPTIONS.map((n) => randInt(n)));
+    // Every shape, colour and mark gets a way across. With crabs about, the shapes go down instead.
+    const ways = new Map<string, number[]>();
+    TILE_OPTIONS.forEach((n, trait) => {
+      const values = shuffled(Array.from({ length: n }, (_, v) => v));
+      waysAcross(n).forEach((route, i) => {
+        const cells = crabCount && trait === 0 ? route.map(turned) : route;
+        for (const c of cells) solved[c][trait] = values[i];
+        ways.set(`${trait}:${values[i]}`, cells);
+      });
+    });
+    const able = (tiles: Traits[]) => TURTLES.filter((s) => trip(tiles, s).across);
+    const meant = TURTLES.filter((s) => !crabCount || s.trait !== 0);
+    const base = able(solved);
+    if (base.length !== meant.length) continue;
+    let tiles = solved;
+    const fixes: [number, number][] = [];
+    if (!swaps) {
+      // Four turtles' ways are broken for good, by changing a stone or two on each.
+      const broken = shuffled(meant).slice(0, cut);
+      for (const s of broken) {
+        const route = ways.get(`${s.trait}:${s.value}`)!;
+        for (const c of shuffled(route.slice(1)).slice(0, 2)) solved[c][s.trait] = (s.value + 1 + randInt(TILE_OPTIONS[s.trait] - 1)) % TILE_OPTIONS[s.trait];
+      }
+      const now = able(solved);
+      if (now.length !== meant.length - cut || broken.some((s) => now.includes(s))) continue;
+    } else {
+      // Knock a stone out of most ways across, each by a swap, so swapping back is all it takes.
+      // Crabs keep the stone they start on.
+      const touched = new Set<number>(crabCount ? TURTLES.filter((s) => s.trait === 0).map((s) => ways.get(`0:${s.value}`)![0]) : []);
+      for (const s of shuffled(meant).slice(0, cut)) {
+        const route = trip(solved, s).path.filter((c) => !touched.has(c));
+        const spare = shuffled(Array.from({ length: N * N }, (_, i) => i)).filter((c) => !touched.has(c) && solved[c][s.trait] !== s.value);
+        const gap = shuffled(route)
+          .flatMap((a) => spare.slice(0, 6).map((b): [number, number] => [a, b]))
+          .find(([a, b]) => !trip(swapped(tiles, a, b), s).across);
+        if (!gap) continue;
+        fixes.push(gap);
+        gap.forEach((c) => touched.add(c));
+        tiles = swapped(tiles, ...gap);
+      }
+      if (able(tiles).length > 2 || fixes.length < meant.length - 1) continue;
+    }
+    const crossing = able(solved);
+    const crabs = shuffled(TURTLES.filter((s) => s.trait === 0))
+      .slice(0, crabCount)
+      .map((s) => ({ shape: s.value, at: ways.get(`0:${s.value}`)![0] }));
+    // The stick lasts for six goes at a time, and always for enough of them.
+    return { party: randomParty(), tiles, solved, turtles: TURTLES, crosses: TURTLES.map((s) => crossing.includes(s)), fixes, crabs, swaps: swaps ? 6 * Math.ceil((fixes.length * 2 + 5) / 6) : 0 };
+  }
 }
 
-/** Progress: how many columns the crossing has reached. */
-const reached = (z: StonesPuzzle, path: number[]) => (path.length ? (path[path.length - 1] % z.cols) + 1 : 0);
+/** Each crab takes a step along its own shape, down the board, and starts again at the top once it's down. If its way is broken, it stops there. */
+function scuttle(z: StonesPuzzle, tiles: Traits[], crabs: number[]) {
+  return crabs.map((at, i) => {
+    const shell = { trait: 0, value: z.crabs[i].shape };
+    if (Math.floor(at / N) === N - 1) {
+      const top = Array.from({ length: N }, (_, c) => c).filter((c) => tiles[c][0] === shell.value);
+      return top.find((c) => trip(tiles, shell, [], [c], true).across) ?? at;
+    }
+    const { path } = trip(tiles, shell, [], [at], true);
+    return path[1] ?? at;
+  });
+}
 
 export const steppingStones = critterGame<StonesPuzzle, StonesBoard>({
   info: STEPPING_STONES,
   levels: STONES_LEVELS,
   make: makeStones,
-  board: (z) => ({ got: 0, goal: z.cols, path: [], missed: [], tiles: null, swapsLeft: z.swaps }),
+  board: (z) => ({ got: 0, goal: PARTY, tiles: z.tiles, trips: z.turtles.map(() => 0), crabs: z.crabs.map((c) => c.at), swapsLeft: z.swaps, last: null }),
   input(z, b, raw) {
-    const input = raw as { type?: string; cell?: number; a?: number; b?: number };
-    const onBoard = (c: unknown) => Number.isInteger(c) && (c as number) >= 0 && (c as number) < z.tiles.length;
+    const input = raw as { type?: string; turtle?: number; start?: number; a?: number; b?: number };
+    const onBoard = (c: unknown) => Number.isInteger(c) && (c as number) >= 0 && (c as number) < N * N;
+    if (input.type === 'wait') {
+      if (!b.crabs.length) return false;
+      b.crabs = scuttle(z, b.tiles, b.crabs);
+      b.last = null;
+      b.note = null;
+      return true;
+    }
     if (input.type === 'swap') {
       const [p, q] = [input.a!, input.b!];
-      const tiles = b.tiles ?? [...z.tiles];
-      if (!b.swapsLeft || !onBoard(p) || !onBoard(q) || !touching(p, q, z.cols) || !tiles[p] || !tiles[q] || b.path.includes(p) || b.path.includes(q)) return false;
-      [tiles[p], tiles[q]] = [tiles[q], tiles[p]];
-      b.tiles = tiles;
+      if (!b.swapsLeft || !onBoard(p) || !onBoard(q) || p === q) return false;
+      b.tiles = swapped(b.tiles, p, q);
       b.swapsLeft--;
-      // They're different stones now, so anything learned about those two is off.
-      b.missed = b.missed.map((list) => list.filter((c) => c !== p && c !== q));
-      b.note = null;
+      b.crabs = scuttle(z, b.tiles, b.crabs);
+      b.last = null;
+      b.note = b.swapsLeft ? null : { text: 'That was your last swap.', kind: '' };
       return true;
     }
-    if (input.type === 'back') {
-      if (!b.path.length) return false;
-      b.path.pop();
-      b.got = reached(z, b.path);
-      b.note = null;
-      return true;
-    }
-    const { cell } = input;
-    if (input.type !== 'step' || !onBoard(cell)) return false;
-    const tile = (b.tiles ?? z.tiles)[cell!];
-    const step = b.path.length;
-    if (!tile || b.path.includes(cell!) || b.missed[step]?.includes(cell!)) return false;
-    const last = b.path[step - 1];
-    if (last === undefined) {
-      if (cell! % z.cols !== 0) {
-        b.note = { text: 'Start on the left.', kind: 'bad' };
-        return true;
-      }
-    } else {
-      const down = Math.abs(Math.floor(cell! / z.cols) - Math.floor(last / z.cols));
-      const right = (cell! % z.cols) - (last % z.cols);
-      if (down + Math.abs(right) !== 1 || right < 0) {
-        b.note = { text: 'One stone at a time, heading right.', kind: 'bad' };
-        return true;
-      }
-    }
-    if (!fitsPattern(z.pattern, step, tile)) {
-      b.triesLeft--;
-      (b.missed[step] ??= []).push(cell!);
-      b.note = { text: "That stone didn't hold.", kind: 'bad' };
-      return true;
-    }
-    b.path.push(cell!);
-    b.got = reached(z, b.path);
-    b.note = b.got === z.cols ? { text: 'Across!', kind: 'good' } : null;
+    const { turtle, start } = input;
+    if (input.type !== 'send' || !Number.isInteger(turtle) || turtle! < 0 || turtle! >= z.turtles.length || b.trips[turtle!] >= TURTLE_TRIPS) return false;
+    // They set off from any stone of theirs on the left.
+    if (!Number.isInteger(start) || start! < 0 || start! >= N) return false;
+    const shell = z.turtles[turtle!];
+    if (b.tiles[start! * N][shell.trait] !== shell.value) return false;
+    const { path, across } = trip(b.tiles, shell, b.crabs, [start! * N]);
+    // With a crab in the way, they'd get there if it moved.
+    const crab = !across && trip(b.tiles, shell, [], [start! * N]).across;
+    b.last = { turtle: turtle!, path, across };
+    b.crabs = scuttle(z, b.tiles, b.crabs);
+    if (across) {
+      b.trips[turtle!]++;
+      b.got++;
+      b.note = { text: b.trips[turtle!] < TURTLE_TRIPS ? 'Across! That turtle can go once more.' : 'Across!', kind: 'good' };
+    } else b.note = { text: crab ? 'A crab was in the way. Try again now it has moved.' : 'No way through, so they came back.', kind: 'bad' };
     return true;
   },
   phone(z, b, reveal): StonesState {
-    return { rows: z.rows, cols: z.cols, tiles: reveal ? z.solved : (b.tiles ?? z.tiles), path: b.path, wrong: b.missed[b.path.length] ?? [], swapsLeft: b.swapsLeft, swaps: z.swaps, answer: reveal ? z.route : null };
+    return {
+      size: N,
+      tiles: reveal ? z.solved : b.tiles,
+      turtles: z.turtles.map((shell, i) => ({ shell, trips: b.trips[i] })),
+      crabs: reveal ? [] : b.crabs,
+      swapsLeft: b.swapsLeft,
+      swaps: z.swaps,
+      waiting: z.party.slice(b.got),
+      last: reveal ? null : b.last,
+      answer: reveal ? z.crosses : null,
+    };
   },
   stage(z, reveal) {
-    return [{ pieces: (reveal ? z.solved : z.tiles).map((t, i): Piece => (t ? { k: 't', t, on: reveal && z.route.includes(i) } : { k: 'x' })), cols: z.cols }];
+    return [
+      { label: reveal ? 'With the gaps mended' : undefined, pieces: (reveal ? z.solved : z.tiles).map((t): Piece => ({ k: 't', t })), cols: N },
+      { pieces: z.party.map((t) => wumble(t)), cols: 4 },
+    ];
   },
 });

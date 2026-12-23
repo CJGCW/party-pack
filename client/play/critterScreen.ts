@@ -1,4 +1,4 @@
-import { artDefs, wumbleSvg } from '../../shared/critterArt';
+import { artDefs, botSvg, wumbleSvg } from '../../shared/critterArt';
 import type { SceneTheme } from '../../shared/sceneArt';
 import { showBackdrop } from './backdrop';
 import { piecePrims, type CritterPlayerView, type Piece, type Prim } from '../../shared/critters';
@@ -21,7 +21,7 @@ function primEl(p: Prim): SVGElement {
   return svgEl(p.open ? 'polyline' : 'polygon', { points, ...paint });
 }
 
-/** The Wumbles' shading, put on the page once for every picture to share. */
+/** The Wumbles' and robots' shading, put on the page once for every picture to share. */
 let defsAdded = false;
 function addArtDefs() {
   if (defsAdded) return;
@@ -35,10 +35,10 @@ function addArtDefs() {
 /** A piece centred on x, y, `size` across. */
 export function pieceAt(p: Piece, x: number, y: number, size: number, attrs: Record<string, string | number> = {}) {
   let inner: SVGElement[];
-  if (p.k === 'w') {
+  if (p.k === 'w' || p.k === 'b') {
     addArtDefs();
     const art = svgEl('g', { class: 'cw' });
-    art.innerHTML = wumbleSvg(p.t!, { clock: performance.now() / 1000 });
+    art.innerHTML = (p.k === 'w' ? wumbleSvg : botSvg)(p.t!, { clock: performance.now() / 1000 });
     inner = [art];
   } else inner = p.k === 'e' ? [svgEl('text', { x: 0, y: 28, 'font-size': 76, 'text-anchor': 'middle' }, p.e ?? '')] : piecePrims(p).map(primEl);
   if (p.on) inner.unshift(svgEl('circle', { r: 49, fill: 'none', stroke: '#ffd166', 'stroke-width': 5 }));
@@ -75,12 +75,16 @@ export interface CritterUi {
   hint: string;
 }
 
+/** The games whose how-to card has been read, so it only shows once a visit. */
+const read = new Set<string>();
+
 /**
  * The screen every Wumble puzzle shares: the clock, drawn tries and progress, and what's just
  * happened. `make` is called once and returns what draws the puzzle in `ui.stage`, for each update.
- * `scene` is the storybook backdrop behind it all.
+ * `scene` is the storybook backdrop behind it all, and `howTo` is the game's rules, a few short steps
+ * shown before your first go and whenever you tap the question mark.
  */
-export function critterScreen<S>(make: (ui: CritterUi) => (v: CritterPlayerView<S>) => void, scene: SceneTheme = 'glade') {
+export function critterScreen<S>(make: (ui: CritterUi) => (v: CritterPlayerView<S>) => void, scene: SceneTheme = 'glade', howTo: string[] = []) {
   return (root: HTMLElement, send: (input: unknown) => void): Controller => {
     const hideScene = showBackdrop(scene);
     let view: CritterPlayerView<S> | null = null;
@@ -93,7 +97,23 @@ export function critterScreen<S>(make: (ui: CritterUi) => (v: CritterPlayerView<
     const heartsEl = h('div', { class: 'cr-hearts' });
     const stage = h('div', { class: 'cr-stage' });
     const statusEl = h('div', { class: 'ra-status' });
-    root.append(h('div', { class: 'ra cr' }, h('div', { class: 'wr-top' }, headerEl, timerEl, scoreEl), pipsEl, heartsEl, statusEl, stage));
+    const briefEl = h('div', { class: 'cr-brief' });
+    const helpBtn = h('button', { type: 'button', class: 'cr-help', 'aria-label': 'How to play', onclick: () => showHowTo(true) }, '?');
+    const howKey = howTo.join();
+    const howEl = h(
+      'div',
+      { class: 'cr-how' },
+      h('b', {}, 'How to play'),
+      h('ol', {}, ...howTo.map((step) => h('li', {}, step))),
+      h('button', { type: 'button', class: 'cr-go', onclick: () => showHowTo(false) }, 'Got it'),
+    );
+    function showHowTo(on: boolean) {
+      howEl.hidden = !on;
+      stage.hidden = on;
+      if (!on) read.add(howKey);
+    }
+    showHowTo(howTo.length > 0 && !read.has(howKey));
+    root.append(h('div', { class: 'ra cr' }, h('div', { class: 'wr-top' }, headerEl, timerEl, scoreEl), h('div', { class: 'cr-goal' }, briefEl, howTo.length ? helpBtn : null), pipsEl, heartsEl, statusEl, howEl, stage));
 
     const ui: CritterUi = { stage, send, redraw: () => render(), hint: '' };
     let draw = make(ui);
@@ -102,6 +122,7 @@ export function critterScreen<S>(make: (ui: CritterUi) => (v: CritterPlayerView<
     /** Progress last time, so a step forward cheers and a slip shakes heads. */
     let lastGot = 0;
     let lastTries = 0;
+    let lastLost = 0;
     let moodTimer: ReturnType<typeof setTimeout> | undefined;
 
     function mood(kind: 'cw-cheer' | 'cw-oops') {
@@ -121,24 +142,27 @@ export function critterScreen<S>(make: (ui: CritterUi) => (v: CritterPlayerView<
       if (!view) return;
       const v = view;
       headerEl.textContent = `Puzzle ${v.puzzleNumber}/${v.totalPuzzles} · ${v.levelName}`;
+      briefEl.textContent = v.brief;
       scoreEl.textContent = `${v.score.toLocaleString()} pts`;
-      // Drawn, not counted: a pip for each thing to do, and a heart for each slip you can make.
-      pipsEl.replaceChildren(...Array.from({ length: v.goal }, (_, i) => h('span', { class: i < v.got ? 'on' : '' })));
+      // Drawn, not counted: a pip for each Wumble to get through (crossed out if they won't), and a heart for each slip you can make.
+      pipsEl.replaceChildren(...Array.from({ length: v.goal }, (_, i) => h('span', { class: i < v.got ? 'on' : i >= v.goal - v.lost ? 'lost' : '' })));
       heartsEl.replaceChildren(...Array.from({ length: v.triesMax }, (_, i) => h('span', { class: i < v.triesLeft ? 'on' : '' }, '♥')));
       if (v.puzzleNumber !== drawnPuzzle) {
         drawnPuzzle = v.puzzleNumber;
         draw = make(ui);
         lastGot = v.got;
         lastTries = v.triesLeft;
+        lastLost = v.lost;
       }
       draw(v);
       if (v.got > lastGot) mood('cw-cheer');
-      else if (v.triesLeft < lastTries) mood('cw-oops');
+      else if (v.triesLeft < lastTries || v.lost > lastLost) mood('cw-oops');
       lastGot = v.got;
       lastTries = v.triesLeft;
+      lastLost = v.lost;
       if (v.phase === 'play') {
         if (v.finishMs !== null) setStatus(`Solved in ${(v.finishMs / 1000).toFixed(1)}s! Waiting for everyone else…`, 'good');
-        else if (v.done) setStatus('Out of tries. Waiting for everyone else…');
+        else if (v.done) setStatus(v.got ? `${v.got} of ${v.goal} got through. Waiting for everyone else…` : 'That’s it for this one. Waiting for everyone else…', v.got ? 'good' : '');
         else if (v.note) setStatus(v.note.text, v.note.kind);
         else setStatus(ui.hint);
       } else if (v.phase === 'reveal') setStatus(`+${v.points.toLocaleString()} points.`, v.points ? 'good' : '');

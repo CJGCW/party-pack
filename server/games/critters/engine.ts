@@ -8,6 +8,7 @@ import {
   type StageGroup,
   type Traits,
 } from '../../../shared/critters';
+import { PARTY } from '../../../shared/games/critterGames';
 import type { GameInfo } from '../../../shared/protocol';
 import { puzzlePoints } from '../../../shared/scoring';
 import { PUZZLE_RESULT_MS, ROUND_SCORES_MS } from '../../../shared/timing';
@@ -15,6 +16,8 @@ import type { GameContext, MiniGame, MiniGameDefinition } from '../MiniGame';
 
 /** At the reveal, longer than other games: there's an answer to look at. */
 const REVEAL_MS = PUZZLE_RESULT_MS + 4_000;
+/** Extra time on the first puzzle, to read how to play. */
+const READING_MS = 15_000;
 /** Solving it is worth this share of the points, however slowly; the rest goes by the time left. */
 const SOLVED_SHARE = 0.85;
 
@@ -24,15 +27,21 @@ export interface Board {
   goal: number;
   triesLeft: number;
   note: Note | null;
+  /** Wumbles who won't be getting through. */
+  lost?: number;
+  /** Set when there's nothing left to do, though not everyone got through. */
+  over?: boolean;
 }
 
 /**
  * One logic puzzle. Everyone gets the same puzzle (`Z`) and a board of their own (`B`), and works
- * at it alone on their phone, with a limited number of slips, until they solve it or run out.
+ * at it alone on their phone, usually with a limited number of slips, until they solve it or run out.
  */
 export interface PuzzleRules<Z, B extends Board> {
   info: GameInfo;
   levels: LevelSpec[];
+  /** Set when running out of tries costs Wumbles rather than ending the puzzle. */
+  playsOn?: boolean;
   make(level: number): Z;
   /** A new board; the engine fills in `triesLeft`. */
   board(puzzle: Z, level: number): Omit<B, 'triesLeft' | 'note'>;
@@ -91,7 +100,7 @@ class CritterGame<Z, B extends Board> implements MiniGame {
     this.puzzle = this.rules.make(this.level);
     this.entries.clear();
     this.startedAt = Date.now();
-    this.setPhase('play', this.spec.ms, () => this.reveal());
+    this.setPhase('play', this.spec.ms + (index === 0 ? READING_MS : 0), () => this.reveal());
   }
 
   private entry(playerId: string) {
@@ -105,7 +114,7 @@ class CritterGame<Z, B extends Board> implements MiniGame {
   }
 
   private isDone(e: Entry<B>) {
-    return e.gaveUp || e.finishedAt !== null || e.board.triesLeft <= 0;
+    return e.gaveUp || e.finishedAt !== null || !!e.board.over || (!this.rules.playsOn && this.spec.tries > 0 && e.board.triesLeft <= 0);
   }
 
   onInput(playerId: string, input: unknown) {
@@ -171,6 +180,7 @@ class CritterGame<Z, B extends Board> implements MiniGame {
       puzzleNumber: this.puzzleIndex + 1,
       totalPuzzles: this.totalPuzzles,
       levelName: this.spec.name,
+      brief: this.spec.description,
       msLeft: this.msLeft(),
       stage: this.rules.stage(this.puzzle, this.revealing),
       players: this.ctx.players().map((p) => {
@@ -181,6 +191,7 @@ class CritterGame<Z, B extends Board> implements MiniGame {
           color: p.color,
           got: e.board.got,
           goal: e.board.goal,
+          lost: e.board.lost ?? 0,
           triesLeft: Math.max(0, e.board.triesLeft),
           triesMax: this.spec.tries,
           done: this.isDone(e),
@@ -203,9 +214,11 @@ class CritterGame<Z, B extends Board> implements MiniGame {
       totalPuzzles: this.totalPuzzles,
       level: this.level,
       levelName: this.spec.name,
+      brief: this.spec.description,
       msLeft: this.msLeft(),
       got: e.board.got,
       goal: e.board.goal,
+      lost: e.board.lost ?? 0,
       triesLeft: Math.max(0, e.board.triesLeft),
       triesMax: this.spec.tries,
       done: this.isDone(e),
@@ -255,6 +268,21 @@ export const pickOne = <T,>(items: readonly T[]): T => items[randInt(items.lengt
 
 /** A Wumble at random. */
 export const randomTraits = (): Traits => [randInt(5), randInt(5), randInt(5), randInt(5)];
+/** Sixteen Wumbles at random, with no more than two the same. */
+export function randomParty(): Traits[] {
+  const party: Traits[] = [];
+  while (party.length < PARTY) {
+    const t = randomTraits();
+    if (party.filter((p) => p.every((v, i) => v === t[i])).length < 2) party.push(t);
+  }
+  return party;
+}
 export const sameTraits = (a: Traits, b: Traits) => a.every((v, i) => v === b[i]);
+/** A plain Wumble with just this option: how a clue shows one thing. */
+export function chip(trait: number, value: number): Traits {
+  const t = [-1, -1, -1, -1];
+  t[trait] = value;
+  return t;
+}
 /** Which traits two share. */
 export const sharedTraits = (a: Traits, b: Traits) => a.flatMap((v, i) => (v === b[i] ? [i] : []));
