@@ -43,6 +43,7 @@ import { GEM_RUSH } from '../../shared/games/gemRush';
 import { BRICK_BASH } from '../../shared/games/brickBash';
 import { CASTLE_CRUSH } from '../../shared/games/castleCrush';
 import { STRIKE_ZONE } from '../../shared/games/strikeZone';
+import { CURL_UP } from '../../shared/games/curlUp';
 import { IDOL_TOWER } from '../../shared/games/idolTower';
 import { INK_RUN } from '../../shared/games/inkRun';
 import { GIZMO_GOAL } from '../../shared/games/gizmoGoal';
@@ -119,6 +120,7 @@ import { createGemRush } from './games/gemRush';
 import { createBrickBash } from './games/brickBash';
 import { createCastleCrush } from './games/castleCrush';
 import { createStrikeZone } from './games/strikeZone';
+import { createCurlUp } from './games/curlUp';
 import { createIdolTower } from './games/idolTower';
 import { createInkRun } from './games/inkRun';
 import { createGizmoGoal } from './games/gizmoGoal';
@@ -216,6 +218,7 @@ const CONTROLLERS: Record<string, ControllerFactory> = {
   [BRICK_BASH.id]: createBrickBash,
   [CASTLE_CRUSH.id]: createCastleCrush,
   [STRIKE_ZONE.id]: createStrikeZone,
+  [CURL_UP.id]: createCurlUp,
   [IDOL_TOWER.id]: createIdolTower,
   [INK_RUN.id]: createInkRun,
   [GIZMO_GOAL.id]: createGizmoGoal,

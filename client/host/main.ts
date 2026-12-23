@@ -39,6 +39,7 @@ import { GEM_RUSH } from '../../shared/games/gemRush';
 import { BRICK_BASH } from '../../shared/games/brickBash';
 import { CASTLE_CRUSH } from '../../shared/games/castleCrush';
 import { STRIKE_ZONE } from '../../shared/games/strikeZone';
+import { CURL_UP } from '../../shared/games/curlUp';
 import { IDOL_TOWER } from '../../shared/games/idolTower';
 import { INK_RUN } from '../../shared/games/inkRun';
 import { GIZMO_GOAL } from '../../shared/games/gizmoGoal';
@@ -113,6 +114,7 @@ import { GemRushScene } from './scenes/GemRushScene';
 import { BrickBashScene } from './scenes/BrickBashScene';
 import { CastleCrushScene } from './scenes/CastleCrushScene';
 import { StrikeZoneScene } from './scenes/StrikeZoneScene';
+import { CurlUpScene } from './scenes/CurlUpScene';
 import { IdolTowerScene } from './scenes/IdolTowerScene';
 import { InkRunScene } from './scenes/InkRunScene';
 import { GizmoGoalScene } from './scenes/GizmoGoalScene';
@@ -209,6 +211,7 @@ const GAME_SCENES: Record<string, string> = {
   [BRICK_BASH.id]: BrickBashScene.KEY,
   [CASTLE_CRUSH.id]: CastleCrushScene.KEY,
   [STRIKE_ZONE.id]: StrikeZoneScene.KEY,
+  [CURL_UP.id]: CurlUpScene.KEY,
   [IDOL_TOWER.id]: IdolTowerScene.KEY,
   [INK_RUN.id]: InkRunScene.KEY,
   [GIZMO_GOAL.id]: GizmoGoalScene.KEY,
@@ -302,6 +305,7 @@ game.scene.add(GemRushScene.KEY, GemRushScene, false);
 game.scene.add(BrickBashScene.KEY, BrickBashScene, false);
 game.scene.add(CastleCrushScene.KEY, CastleCrushScene, false);
 game.scene.add(StrikeZoneScene.KEY, StrikeZoneScene, false);
+game.scene.add(CurlUpScene.KEY, CurlUpScene, false);
 game.scene.add(IdolTowerScene.KEY, IdolTowerScene, false);
 game.scene.add(InkRunScene.KEY, InkRunScene, false);
 game.scene.add(GizmoGoalScene.KEY, GizmoGoalScene, false);
