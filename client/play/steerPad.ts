@@ -1,13 +1,13 @@
 // The phone for a side-by-side boards game you steer (see ./steer and ./boards): a dial showing
-// the steering, Recentre, the motion-permission button, and the boards' out/result screens.
+// the steering, Recentre, the tilt gate (see ./tiltGate), and the boards' out/result screens.
 // It sends { type: 'steer', angle } on a steady timer while the player's run is going.
 
 import type { BoardsPlayerView, BoardsScoring } from '../../shared/boards';
 import { boardsClock, boardsInfo, isPlaying } from './boards';
 import { h } from './dom';
 import type { Controller } from './main';
-import { needsMotionPermission, requestMotionPermission, sensorsLive } from './motion';
 import { Steer, type SteerOptions } from './steer';
+import { createTiltGate } from './tiltGate';
 
 /** Steering goes to the server at most this often, and only when it's changed this much. */
 const SEND_MS = 33;
@@ -15,9 +15,8 @@ const SEND_RAD = 0.008;
 
 export interface SteerPadOptions<P> extends SteerOptions {
   scoring: BoardsScoring;
-  /** What to tell the player (with sensors, and without, when they drag on the dial instead). */
+  /** What to tell the player. */
   hint: string;
-  dragHint: string;
   /** The line under the controls while playing, and what to say about a board's score at the result ('best' games). */
   stats: (v: BoardsPlayerView<P>) => string;
   score?: (v: BoardsPlayerView<P>) => string;
@@ -44,7 +43,6 @@ export function createSteerPad<P>(root: HTMLElement, send: (input: unknown) => v
   nextEl.hidden = !options.balls;
   const dial = h('div', { class: 'ss-dial' }, arrow, currentEl, nextEl);
   const hintEl = h('div', { class: 'pd-hint' });
-  const permissionBtn = h('button', { class: 'secondary', type: 'button' }, 'Turn on motion steering') as HTMLButtonElement;
   const recentreBtn = h('button', { class: 'secondary', type: 'button' }, 'Recentre') as HTMLButtonElement;
   const actionBtns = (options.actions ?? []).map((a) => {
     const btn = h('button', { class: a.quiet ? 'sp-action secondary' : 'sp-action', type: 'button' }, a.label) as HTMLButtonElement;
@@ -68,14 +66,15 @@ export function createSteerPad<P>(root: HTMLElement, send: (input: unknown) => v
     }
     return btn;
   });
-  const controlsEl = h('div', { class: 'pd-aim' }, dial, h('div', { class: 'sp-actions' }, ...actionBtns), hintEl, permissionBtn, recentreBtn);
+  const controlsEl = h('div', { class: 'pd-aim' }, dial, h('div', { class: 'sp-actions' }, ...actionBtns), hintEl, recentreBtn);
   const infoTitle = h('div', { class: 'pd-info-title' });
   const infoLines = h('div', { class: 'pd-info-lines' });
   const infoEl = h('div', { class: 'pd-info' }, infoTitle, infoLines);
   const statsEl = h('div', { class: 'pd-stats' });
   root.append(h('div', { class: 'pd' }, h('div', { class: 'wr-top' }, headerEl, timerEl, scoreEl), controlsEl, infoEl, statsEl));
 
-  const steer = new Steer(dial, options);
+  const steer = new Steer(options);
+  const gate = createTiltGate(controlsEl);
 
   /** On a timer rather than the screen's refresh, so it keeps going even if the phone slows its screen down. */
   function readAndSend() {
@@ -102,8 +101,6 @@ export function createSteerPad<P>(root: HTMLElement, send: (input: unknown) => v
 
   recentreBtn.addEventListener('click', () => steer.recentre());
 
-  permissionBtn.addEventListener('click', () => void requestMotionPermission().then(render));
-
   function render() {
     if (!view) return;
     const v = view;
@@ -113,9 +110,8 @@ export function createSteerPad<P>(root: HTMLElement, send: (input: unknown) => v
     setRunning(playing);
     controlsEl.hidden = !playing;
     infoEl.hidden = playing;
-    permissionBtn.hidden = !needsMotionPermission();
-    recentreBtn.hidden = !sensorsLive();
-    hintEl.textContent = sensorsLive() ? options.hint : options.dragHint;
+    gate.check();
+    hintEl.textContent = options.hint;
     const info = boardsInfo(v as BoardsPlayerView<unknown>, options.scoring, {
       ended: options.ended as ((v: BoardsPlayerView<unknown>) => string) | undefined,
       score: options.score as ((v: BoardsPlayerView<unknown>) => string) | undefined,
@@ -130,6 +126,7 @@ export function createSteerPad<P>(root: HTMLElement, send: (input: unknown) => v
 
   function tick() {
     if (!view) return;
+    gate.check();
     const clock = boardsClock(view as BoardsPlayerView<unknown>, phaseEndsAt);
     timerEl.textContent = clock.text;
     timerEl.classList.toggle('low', clock.low);

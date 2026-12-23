@@ -2,16 +2,15 @@ import Phaser from 'phaser';
 import { DANGER, FLOOR_A, FLOOR_DARK, GOLD, GOOD, INK, SKY, STONE, WOOD, block, shade } from '../art';
 import { burst } from '../fx';
 import type { BoardView } from '../../../shared/boards';
-import { CELL, COLS, ROWS, WALKERS, WALKER_LEVELS, type RescueState } from '../../../shared/games/walkerRescue';
+import { CELL, COLS, ROWS, WALKERS, WALKER_LEVELS, WALKER_TALL, walkerArt, type RescueState } from '../../../shared/games/walkerRescue';
+import { Cast } from '../crew';
 import { BoardsScene, type BoardSlot } from '../boardsScene';
-import { hex } from '../theme';
 
 type Slot = BoardSlot<RescueState, RescueState>;
 
 const TOP = 30;
 const BOARD_W = COLS * CELL;
 const BOARD_H = TOP + ROWS * CELL;
-const DOING_COLORS: Record<string, number> = { dig: GOLD, build: SKY };
 
 /** The TV during Walker Rescue: everyone's level side by side (see ../boardsScene), the earth as it's dug and built, and their walkers. */
 export class WalkerRescueScene extends BoardsScene<RescueState> {
@@ -20,6 +19,7 @@ export class WalkerRescueScene extends BoardsScene<RescueState> {
   protected readonly scoring = 'best';
   protected readonly boardW = BOARD_W;
   protected readonly boardH = BOARD_H;
+  private casts = new Map<string, Cast>();
   private drawn = new Map<string, Phaser.GameObjects.Graphics>();
 
   constructor() {
@@ -40,6 +40,7 @@ export class WalkerRescueScene extends BoardsScene<RescueState> {
 
   /** The earth's drawn when it changes (digging and building). */
   protected drawStatic(slot: Slot, g: Phaser.GameObjects.Graphics) {
+    this.casts.set(slot.playerId, new Cast(this, slot.container, WALKER_TALL * slot.scale));
     this.drawn.set(slot.playerId, g);
     g.setData('grid', '');
   }
@@ -85,15 +86,20 @@ export class WalkerRescueScene extends BoardsScene<RescueState> {
       else if (m.skill === 'build') for (let i = 0; i < 3; i++) g.fillStyle(SKY, 1).fillRect(x - 6 + i * 4, foot - 4 - i * 4, 12 - i * 4, 4);
       else g.fillStyle(0xffffff, 0.9).slice(x, foot - 10, 7, Math.PI, 0, false).fillPath().fillRect(x - 1, foot - 10, 2, 8);
     }
-    const color = hex(slot.board.color);
+    const cast = this.casts.get(slot.playerId)!;
+    const front = cast.begin();
     for (const w of s.walkers) {
       const x = w.x * CELL + CELL / 2;
       const y = TOP + w.y * CELL + CELL;
-      const step = w.doing === 'walk' ? Math.sin(time / 80 + w.id) * 2 : 0;
-      g.fillStyle(DOING_COLORS[w.doing] ?? GOOD, 1).fillRect(x - 3, y - 12, 6, 8);
-      g.fillStyle(0xf2c9a0, 1).fillCircle(x, y - 15, 3.5);
-      g.fillStyle(color, 1).fillRect(x - 3 + step, y - 4, 2, 4).fillRect(x + 1 - step, y - 4, 2, 4);
-      if (w.floater) g.fillStyle(0xffffff, 0.9).fillEllipse(x, y - 22, 14, 6);
+      // Waddling along, shaking as they dig, heads down as they build.
+      const lean = w.doing === 'walk' ? Math.sin(time / 90 + w.id) * 0.14 : w.doing === 'dig' ? Math.sin(time / 30) * 0.12 : w.doing === 'build' ? w.dir * 0.22 : 0;
+      cast.put(`${w.id}`, walkerArt(w.id), x, y + 1, WALKER_TALL, { lean });
+      if (w.floater) {
+        front.lineStyle(1.5, INK, 1).lineBetween(x, y - 20, x, y - 34);
+        front.fillStyle(INK, 1).slice(x, y - 33, 13, Math.PI, 0, false).fillPath();
+        front.fillStyle(0xffffff, 1).slice(x, y - 34, 11, Math.PI, 0, false).fillPath();
+      }
     }
+    cast.end();
   }
 }

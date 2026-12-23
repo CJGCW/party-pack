@@ -1,16 +1,23 @@
 import {
   ACCEL,
   BALL_R,
-  BUMP,
+  BUMP_GIVE,
+  BUMP_KEEP,
   BUMP_RING,
   CENTER,
   DEAD_ZONE,
   FRICTION,
+  ICE_ACCEL,
+  ICE_FRICTION,
+  ICE_R,
   MAX_SPEED,
   ROUND_MS,
+  SURFACES,
   TICK_HZ,
   radiusAt,
+  rockAt,
   type RingWorld,
+  type Surface,
 } from '../../shared/games/bumpRing';
 import type { TiltInput } from '../../shared/games/tileTilt';
 import { ArenaGame } from './arena';
@@ -24,23 +31,30 @@ export interface Ball {
   vy: number;
   tilt: { x: number; y: number };
   on: boolean;
+  /** Bumps this ball's been in (its phone buzzes for each). */
+  bumps: number;
 }
 
 export interface Ring {
-  balls: Ball[];
+  surface: Surface;
   radius: number;
+  balls: Ball[];
+  bumps: number;
+  bump: RingWorld['bump'];
 }
 
-/** Everyone round a circle, half way out. */
-export function newRing(playerIds: string[]): Ring {
+/** Everyone round a circle, well out toward the edge. */
+export function newRing(playerIds: string[], surface: Surface = 'plain'): Ring {
   const n = playerIds.length;
   return {
-    balls: playerIds.map((playerId, i) => {
-      const a = (i / n) * Math.PI * 2 - Math.PI / 2;
-      const r = n > 1 ? 230 : 0;
-      return { playerId, x: CENTER + Math.cos(a) * r, y: CENTER + Math.sin(a) * r, vx: 0, vy: 0, tilt: { x: 0, y: 0 }, on: true };
-    }),
+    surface,
     radius: radiusAt(0),
+    balls: playerIds.map((playerId, i) => {
+      const a = (i / n) * Math.PI * 2 + Math.PI / 4;
+      return { playerId, x: CENTER + Math.cos(a) * 340, y: CENTER + Math.sin(a) * 340, vx: 0, vy: 0, tilt: { x: 0, y: 0 }, on: true, bumps: 0 };
+    }),
+    bumps: 0,
+    bump: null,
   };
 }
 
@@ -49,61 +63,86 @@ export function roll(w: Ring, dt: number, roundMs: number): string[] {
   w.radius = radiusAt(roundMs);
   const balls = w.balls.filter((b) => b.on);
   const dead = (v: number) => (Math.abs(v) < DEAD_ZONE ? 0 : v);
-  const keep = Math.exp(-FRICTION * dt);
   for (const b of balls) {
-    b.vx = (b.vx + dead(b.tilt.x) * ACCEL * dt) * keep;
-    b.vy = (b.vy + dead(b.tilt.y) * ACCEL * dt) * keep;
-    const speed = Math.hypot(b.vx, b.vy);
-    if (speed > MAX_SPEED) {
-      b.vx *= MAX_SPEED / speed;
-      b.vy *= MAX_SPEED / speed;
+    const icy = w.surface === 'ice' && Math.hypot(b.x - CENTER, b.y - CENTER) < ICE_R;
+    const tx = dead(b.tilt.x);
+    const ty = dead(b.tilt.y);
+    // Tipping toward a corner doesn't push harder than tipping straight.
+    const push = ((icy ? ICE_ACCEL : 1) * ACCEL * dt) / Math.max(1, Math.hypot(tx, ty));
+    const keep = Math.exp(-(icy ? ICE_FRICTION : FRICTION) * dt);
+    b.vx = (b.vx + tx * push) * keep;
+    b.vy = (b.vy + ty * push) * keep;
+    const rock = w.surface === 'rocks' ? rockAt(b.x, b.y, w.radius) : null;
+    if (rock) {
+      b.vx += rock.ax * dt;
+      b.vy += rock.ay * dt;
     }
+    limit(b);
     b.x += b.vx * dt;
     b.y += b.vy * dt;
   }
-  // Bumps: balls that overlap push apart and swap their speed along the line between them (a bit harder).
+  // Bumps: balls that meet swap speeds, with extra, and lose some of their own. So the faster you
+  // hit someone the farther they fly, you bounce back a bit, and head on you both do.
   for (let i = 0; i < balls.length; i++) {
     for (let j = i + 1; j < balls.length; j++) {
       const a = balls[i];
       const b = balls[j];
-      const dx = b.x - a.x;
-      const dy = b.y - a.y;
-      const d = Math.hypot(dx, dy) || 1;
+      const d = Math.hypot(b.x - a.x, b.y - a.y) || 1;
       if (d >= BALL_R * 2) continue;
-      const nx = dx / d;
-      const ny = dy / d;
-      const overlap = BALL_R * 2 - d;
-      a.x -= (nx * overlap) / 2;
-      a.y -= (ny * overlap) / 2;
-      b.x += (nx * overlap) / 2;
-      b.y += (ny * overlap) / 2;
+      const nx = (b.x - a.x) / d;
+      const ny = (b.y - a.y) / d;
+      const overlap = (BALL_R * 2 - d) / 2;
+      a.x -= nx * overlap;
+      a.y -= ny * overlap;
+      b.x += nx * overlap;
+      b.y += ny * overlap;
       const closing = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny;
       if (closing <= 0) continue;
-      const push = closing * BUMP;
-      a.vx -= push * nx;
-      a.vy -= push * ny;
-      b.vx += push * nx;
-      b.vy += push * ny;
+      const [avx, avy] = [a.vx, a.vy];
+      a.vx = b.vx * BUMP_GIVE - avx * BUMP_KEEP;
+      a.vy = b.vy * BUMP_GIVE - avy * BUMP_KEEP;
+      b.vx = avx * BUMP_GIVE - b.vx * BUMP_KEEP;
+      b.vy = avy * BUMP_GIVE - b.vy * BUMP_KEEP;
+      limit(a);
+      limit(b);
+      // Two resting against each other aren't bumping.
+      if (closing < 40) continue;
+      a.bumps++;
+      b.bumps++;
+      w.bumps++;
+      w.bump = { x: Math.round((a.x + b.x) / 2), y: Math.round((a.y + b.y) / 2), force: Math.min(1, Math.round((closing / MAX_SPEED) * 100) / 100) };
     }
   }
   // Off the edge: the ball's middle past the platform's edge.
   const fell: string[] = [];
   for (const b of balls) {
-    if (Math.hypot(b.x - CENTER, b.y - CENTER) > w.radius) {
-      b.on = false;
-      fell.push(b.playerId);
-    }
+    if (Math.hypot(b.x - CENTER, b.y - CENTER) <= w.radius) continue;
+    b.on = false;
+    fell.push(b.playerId);
   }
   return fell;
 }
 
-class BumpRing extends ArenaGame<Ring, RingWorld, Record<string, never>> {
+function limit(b: Ball) {
+  const speed = Math.hypot(b.vx, b.vy);
+  if (speed <= MAX_SPEED) return;
+  b.vx *= MAX_SPEED / speed;
+  b.vy *= MAX_SPEED / speed;
+}
+
+type Phone = { surface: Surface; bumps: number };
+
+class BumpRing extends ArenaGame<Ring, RingWorld, Phone> {
+  /** The first round's platform is picked at random; the rounds after take turns. */
+  private first = -1;
+
   constructor(ctx: GameContext, totalPuzzles: number) {
     super(ctx, totalPuzzles, { roundMs: ROUND_MS, scoring: 'survival', tickHz: TICK_HZ, hostEveryTicks: 2, lastOneStanding: true });
   }
 
-  protected newWorld(_seed: number, playerIds: string[]) {
-    return newRing(playerIds);
+  protected newWorld(seed: number, playerIds: string[]) {
+    if (this.first < 0) this.first = seed % SURFACES.length;
+    return newRing(playerIds, SURFACES[(this.first + this.puzzleIndex) % SURFACES.length]);
   }
 
   protected stepWorld(w: Ring, dt: number, roundMs: number) {
@@ -121,20 +160,24 @@ class BumpRing extends ArenaGame<Ring, RingWorld, Record<string, never>> {
 
   protected hostState(w: Ring): RingWorld {
     return {
+      surface: w.surface,
+      radius: Math.round(w.radius),
       balls: w.balls.map((b) => ({
         playerId: b.playerId,
         color: this.ctx.players().find((p) => p.id === b.playerId)?.color ?? '#ffffff',
-        x: Math.round(b.x),
-        y: Math.round(b.y),
-        falling: !b.on,
+        x: Math.round(b.x * 10) / 10,
+        y: Math.round(b.y * 10) / 10,
+        vx: Math.round(b.vx),
+        vy: Math.round(b.vy),
         on: b.on,
       })),
-      radius: Math.round(w.radius),
+      bumps: w.bumps,
+      bump: w.bump,
     };
   }
 
-  protected playerState() {
-    return {};
+  protected playerState(w: Ring, playerId: string): Phone {
+    return { surface: w.surface, bumps: w.balls.find((b) => b.playerId === playerId)?.bumps ?? 0 };
   }
 }
 

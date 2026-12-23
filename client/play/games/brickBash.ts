@@ -7,7 +7,6 @@ export function createBrickBash(root: HTMLElement, send: (input: unknown) => voi
   return createSteerPad<BashPlayerState>(root, send, {
     scoring: 'best',
     hint: 'Turn your phone like a steering wheel to slide your paddle. Keep the ball up and smash the bricks! (Lying flat? Tilt it.)',
-    dragHint: 'Drag left and right on the dial to slide your paddle. Keep the ball up and smash the bricks!',
     stats: (v) => {
       const s = v.state;
       if (!s) return '';

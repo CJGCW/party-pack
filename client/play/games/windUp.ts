@@ -87,7 +87,7 @@ export function createWindUp(root: HTMLElement, send: (input: unknown) => void):
     infoEl.hidden = on;
     const lines: string[] = [];
     let title = '';
-    if (!v.hasBoard) title = "You'll get a toy next round.";
+    if (!v.hasBoard) title = "You'll get a lane next round.";
     else if (v.phase === 'fly') title = 'Watch them walk!';
     else if (v.phase === 'result') {
       title = v.place === 1 ? 'Farthest walk!' : 'Round over';

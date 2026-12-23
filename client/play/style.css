@@ -995,6 +995,13 @@ body.gave-up #app { opacity: 0.4; pointer-events: none; filter: grayscale(0.5); 
 .sp-actions:empty { display: none; }
 .sp-actions .sp-action { flex: 1; }
 
+/* ---------- Light Trails: the one boost a round ---------- */
+
+.lt-boost { min-height: 92px; font-size: 32px; font-weight: 700; letter-spacing: 3px; background: linear-gradient(180deg, #ffd166, #ff8a3d); color: #140f2e; touch-action: none; user-select: none; -webkit-user-select: none; }
+.lt-boost.on { background: #fff; animation: lt-boost 0.16s linear infinite alternate; }
+.lt-boost:disabled { background: var(--panel-light); color: var(--muted); }
+@keyframes lt-boost { to { background: #ffd166; } }
+
 /* ---------- Thumb-stick games (shared phone, see stickPad.ts) ---------- */
 
 .stk-area {
@@ -1039,6 +1046,37 @@ body.gave-up #app { opacity: 0.4; pointer-events: none; filter: grayscale(0.5); 
 .rh-pad.on .cf-pad-label { color: var(--muted); }
 @keyframes rh-flash { from { background: var(--accent); } to { background: var(--panel); } }
 .rh-arrow { font-size: 96px; color: var(--accent); pointer-events: none; }
+
+/* ---------- Flag Signal: a white flag and a red one to raise ---------- */
+
+.fs-flags { flex: 1; min-height: 50dvh; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px; }
+.fs-flags[hidden] { display: none; }
+.fs-flag {
+  height: 100%;
+  margin: 0;
+  padding: 16px 8px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 18px;
+  border-radius: 24px;
+  background: var(--panel);
+  box-shadow: inset 0 0 0 4px rgba(255, 255, 255, 0.08);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: hidden;
+  --cloth: #f7f4ff;
+}
+.fs-red { --cloth: #ff4d63; }
+.open > .fs-flag { box-shadow: inset 0 0 0 5px var(--cloth); }
+.fs-pole { position: relative; width: 10px; height: 230px; border-radius: 5px; background: #b9803f; transform: translate(-42px, 0); transition: transform 0.12s ease-out; pointer-events: none; }
+.fs-cloth { position: absolute; left: 10px; top: 6px; width: 104px; height: 78px; border-radius: 4px 10px 10px 4px; background: var(--cloth); box-shadow: inset 0 -10px 0 rgba(0, 0, 0, 0.12); }
+.fs-name { font-size: 30px; font-weight: 700; letter-spacing: 2px; color: var(--cloth); pointer-events: none; }
+.fs-flag.up { background: var(--panel-light); box-shadow: inset 0 0 0 7px var(--cloth); }
+.fs-flag.up .fs-pole { transform: translate(-42px, -90px); }
+.fs-flag.down { opacity: 0.35; }
 
 /* ---------- Poppit ---------- */
 
@@ -1158,12 +1196,13 @@ body.gave-up #app { opacity: 0.4; pointer-events: none; filter: grayscale(0.5); 
 
 /* ---------- Sketch It ---------- */
 
-.sk-word { font-size: 1.5rem; letter-spacing: 0.1em; }
+.sk-word { font-size: 1.4rem; letter-spacing: 0.06em; white-space: pre-wrap; }
 .sk-paper { border-radius: 12px; }
 .sk-swatch { width: 40px; height: 40px; border-radius: 50%; border: 3px solid #140f2e; padding: 0; }
 .sk-swatch.on, .sk-size.on { outline: 4px solid var(--accent); }
 .sk-guess { display: flex; gap: 8px; }
 .sk-input { flex: 1; font-size: 1.3rem; }
+.sk-close { color: var(--accent, #ffd166); font-weight: 700; }
 
 /* ---------- Note Rush ---------- */
 
@@ -1434,3 +1473,9 @@ body.cw-scene { background-size: cover; background-position: center bottom; back
 .cw-walker { position: absolute; left: 0; width: 56px; }
 .cw-walker svg { display: block; width: 100%; overflow: visible; }
 .cw-scenes { grid-template-columns: 1fr 1fr 1fr; }
+
+/* ---------- Tilt games: what shows until the phone's tilt is on (see tiltGate.ts) ---------- */
+
+.tilt-gate { display: none; flex: 1; flex-direction: column; justify-content: center; gap: 18px; text-align: center; }
+.needs-tilt > .tilt-gate { display: flex; }
+.needs-tilt > :not(.tilt-gate) { display: none !important; }

@@ -1,4 +1,6 @@
 import {
+  BOOST,
+  BOOST_TICKS,
   GRID_H,
   GRID_W,
   LIGHT_TRAILS,
@@ -8,6 +10,7 @@ import {
   TICK_HZ,
   insetAt,
   startsFor,
+  type BoostState,
   type Dir,
   type TrailsInput,
   type TrailsPlayerState,
@@ -25,6 +28,10 @@ export interface Rider {
   queued: Dir[];
   corners: number[];
   alive: boolean;
+  boost: BoostState;
+  /** Ticks of boost left, and how much of an extra cell it's built up. */
+  boostTicks: number;
+  ahead: number;
 }
 
 export interface Grid {
@@ -40,7 +47,7 @@ export function newGrid(playerIds: string[]): Grid {
   const riders = playerIds.map((playerId, i) => {
     const s = starts[i];
     taken[s.y * GRID_W + s.x] = 1;
-    return { playerId, x: s.x, y: s.y, dir: s.dir, queued: [] as Dir[], corners: [s.x, s.y], alive: true };
+    return { playerId, x: s.x, y: s.y, dir: s.dir, queued: [] as Dir[], corners: [s.x, s.y], alive: true, boost: 'ready' as BoostState, boostTicks: 0, ahead: 0 };
   });
   return { riders, taken, inset: 0 };
 }
@@ -52,18 +59,44 @@ export function turn(r: Rider, dir: Dir) {
   r.queued.push(dir);
 }
 
-/** Moves every rider a cell, `roundMs` into the round. Returns those who crashed. */
+/** Uses a rider's boost. Once a round: returns false if it's gone. */
+export function boost(r: Rider): boolean {
+  if (!r.alive || r.boost !== 'ready') return false;
+  r.boost = 'on';
+  r.boostTicks = BOOST_TICKS;
+  return true;
+}
+
+/** Moves every rider a cell (and anyone boosting an extra one, three ticks in four), `roundMs` into the round. Returns those who crashed. */
 export function ride(g: Grid, roundMs: number): string[] {
   g.inset = insetAt(roundMs);
-  const alive = g.riders.filter((r) => r.alive);
-  for (const r of alive) {
+  const crashed = step(g, g.riders.filter((r) => r.alive));
+  const extra: Rider[] = [];
+  for (const r of g.riders) {
+    if (r.boost !== 'on') continue;
+    r.ahead += BOOST;
+    if (r.ahead >= 1 && r.alive) {
+      r.ahead -= 1;
+      extra.push(r);
+    }
+    if (--r.boostTicks <= 0 || !r.alive) {
+      r.boost = 'used';
+      r.ahead = 0;
+    }
+  }
+  return [...crashed, ...step(g, extra)];
+}
+
+/** Moves these riders a cell each, all at once, taking a turn first if they've one waiting. Returns those who crashed. */
+function step(g: Grid, riders: Rider[]): string[] {
+  for (const r of riders) {
     const dir = r.queued.shift();
     if (dir) {
       r.corners.push(r.x, r.y);
       r.dir = dir;
     }
   }
-  const next = alive.map((r) => ({ r, x: r.x + STEP[r.dir][0], y: r.y + STEP[r.dir][1] }));
+  const next = riders.map((r) => ({ r, x: r.x + STEP[r.dir][0], y: r.y + STEP[r.dir][1] }));
   const lo = g.inset;
   const crashed = new Set<Rider>();
   for (const n of next) {
@@ -97,6 +130,7 @@ class LightTrails extends ArenaGame<Grid, TrailsWorld, TrailsPlayerState> {
   protected worldInput(g: Grid, playerId: string, raw: unknown) {
     const input = raw as TrailsInput;
     const r = g.riders.find((o) => o.playerId === playerId);
+    if (r && input.type === 'boost') return this.phase === 'play' && boost(r);
     if (!r || input.type !== 'turn' || !(input.dir in STEP)) return false;
     turn(r, input.dir);
     return false;
@@ -108,14 +142,14 @@ class LightTrails extends ArenaGame<Grid, TrailsWorld, TrailsPlayerState> {
 
   protected hostState(g: Grid): TrailsWorld {
     return {
-      riders: g.riders.map((r) => ({ playerId: r.playerId, color: this.colorOf(r.playerId), trail: [...r.corners, r.x, r.y], dir: r.dir, alive: r.alive })),
+      riders: g.riders.map((r) => ({ playerId: r.playerId, color: this.colorOf(r.playerId), trail: [...r.corners, r.x, r.y], dir: r.dir, alive: r.alive, boost: r.boost, ahead: r.ahead })),
       inset: g.inset,
     };
   }
 
   protected playerState(g: Grid, playerId: string): TrailsPlayerState {
     const r = g.riders.find((o) => o.playerId === playerId);
-    return { dir: r?.dir ?? 'up', color: this.colorOf(playerId) };
+    return { dir: r?.dir ?? 'up', color: this.colorOf(playerId), boost: r?.boost ?? 'used' };
   }
 }
 

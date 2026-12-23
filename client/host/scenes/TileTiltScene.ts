@@ -1,31 +1,63 @@
 import Phaser from 'phaser';
-import { INK, WOOD, ball, block, brick, softShadow } from '../art';
+import { INK, WOOD, shade } from '../art';
 import { burst } from '../fx';
 import type { BoardView, BoardsHostView } from '../../../shared/boards';
-import { BOARD_SIZE, FRAME, GRID, SHELL_R, TILE, type Picture, type TiltBoardState, type TiltRound } from '../../../shared/games/tileTilt';
+import { BOARD_SIZE, DEAD_ZONE, FRAME, GRID, MAX_TIP, SHELL_R, TILE, type Picture, type TiltBoardState, type TiltRound } from '../../../shared/games/tileTilt';
 import { BoardsScene, type BoardSlot } from '../boardsScene';
 import { hex } from '../theme';
 
 type Slot = BoardSlot<TiltBoardState, TiltBoardState>;
+type G = Phaser.GameObjects.Graphics;
+type Point = [number, number];
 
-/** A tile flipping over takes this long. */
-const FLIP_MS = 260;
+/** A panel flipping over takes this long. */
+const FLIP_MS = 420;
+const MID = BOARD_SIZE / 2;
+/** Room above the frame for the player's name. */
+const HEAD = 60;
+/** The frame's drawn a bit smaller than its board, so its corners have room to come nearer. */
+const SHRINK = 0.88;
+/** How far away the pretend camera is: nearer makes the tipping look stronger. */
+const DISTANCE = 1_700;
+/** It's drawn tipping further than it really does, so it can be read from the sofa. */
+const TIP = (MAX_TIP * 1.7 * Math.PI) / 180;
+const BORDER = 58;
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
+/** Where a point on (or `z` above) the tipped frame lands on the board, and how big things are there. */
+type Tipped = (x: number, y: number, z?: number) => { x: number; y: number; s: number };
+
+function tipped(tipX: number, tipY: number): Tipped {
+  const [sx, cx, sy, cy] = [Math.sin(tipX * TIP), Math.cos(tipX * TIP), Math.sin(tipY * TIP), Math.cos(tipY * TIP)];
+  return (x, y, z = 0) => {
+    const [u, v] = [(x - MID) * SHRINK, (y - MID) * SHRINK];
+    // Tipping right drops the right side away; tipping toward the player drops the near side.
+    const h1 = z * cx - u * sx;
+    const px = u * cx + z * sx;
+    const py = v * cy + h1 * sy;
+    const pz = h1 * cy - v * sy;
+    const s = DISTANCE / (DISTANCE - pz);
+    return { x: MID + px * s, y: MID + HEAD * 0.75 + py * s, s: s * SHRINK };
+  };
+}
+
 /**
- * The TV during Tile Tilt: everyone's frame side by side (see ../boardsScene). The round's
- * picture is drawn under each frame's tiles, and shows through as they flip.
+ * The TV during Tile Tilt: everyone's frame side by side (see ../boardsScene), each tipping the
+ * way its player tips their phone. The round's picture is under each frame's panels, and shows
+ * through as they flip.
  */
 export class TileTiltScene extends BoardsScene<TiltBoardState, TiltRound> {
   static readonly KEY = 'tile-tilt';
   protected readonly title = 'TILE TILT';
   protected readonly scoring = 'race';
   protected readonly boardW = BOARD_SIZE;
-  protected readonly boardH = BOARD_SIZE;
+  protected readonly boardH = BOARD_SIZE + HEAD;
   private picture: Picture = 'sun';
-  /** When each board's tiles flipped (by tile index), to animate them. */
+  /** When each board's panels flipped (by index), to animate them. */
   private flips = new Map<string, Map<number, number>>();
+  /** How far each shell has spun. */
+  private spins = new Map<string, number>();
 
   constructor() {
     super(TileTiltScene.KEY);
@@ -47,57 +79,171 @@ export class TileTiltScene extends BoardsScene<TiltBoardState, TiltRound> {
   protected onSnapshot(slot: Slot, prev: TiltBoardState, next: TiltBoardState) {
     const flips = this.flips.get(slot.playerId) ?? new Map<number, number>();
     const now = performance.now();
+    const at = tipped(next.tipX, next.tipY);
     next.flipped.forEach((bits, row) => {
       const fresh = bits & ~(prev.flipped[row] ?? 0);
       for (let col = 0; col < GRID; col++) {
         if (!(fresh & (1 << col))) continue;
         flips.set(row * GRID + col, now);
-        const at = this.screenOf(slot, FRAME.x + (col + 0.5) * TILE, FRAME.y + (row + 0.5) * TILE);
-        burst(this, at.x, at.y, hex(slot.board.color), 5);
+        const p = at(FRAME.x + (col + 0.5) * TILE, FRAME.y + (row + 0.5) * TILE);
+        const on = this.screenOf(slot, p.x, p.y);
+        burst(this, on.x, on.y, hex(slot.board.color), 8);
       }
     });
     this.flips.set(slot.playerId, flips);
   }
 
-  /** The frame and, under where the tiles go, the round's picture. */
-  protected drawStatic(slot: Slot, g: Phaser.GameObjects.Graphics) {
+  protected drawStatic(slot: Slot) {
     this.flips.delete(slot.playerId);
-    block(g, FRAME.x - 36, FRAME.y - 36, FRAME.size + 72, FRAME.size + 72, WOOD);
-    drawPicture(g, this.picture);
+    this.spins.delete(slot.playerId);
   }
 
-  protected drawBoard(slot: Slot, g: Phaser.GameObjects.Graphics, t: number) {
+  protected drawBoard(slot: Slot, g: G, t: number) {
     const prev = slot.prev!.snap;
     const curr = slot.curr!.snap;
-    const flips = this.flips.get(slot.playerId);
+    const [tipX, tipY] = [lerp(prev.tipX, curr.tipX, t), lerp(prev.tipY, curr.tipY, t)];
+    const at = tipped(tipX, tipY);
     const now = performance.now();
+    const quad = (points: Point[], z = 0) => points.map(([x, y]) => at(x, y, z)).map((p) => new Phaser.Math.Vector2(p.x, p.y));
+    const box = (x: number, y: number, w: number, h: number): Point[] => [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
 
-    // Tiles still face down, and those turning over (shrinking edge-on).
+    // Its shadow stays flat on the wall behind; the frame tips above it.
+    g.fillStyle(0x05030f, 0.35).fillRoundedRect(MID - 440 - tipX * 26, MID + HEAD - 425 - tipY * 26, 900, 900, 40);
+    // The frame: its back edge, then the wood, then the way in to the picture.
+    const [lo, size] = [FRAME.x - BORDER, FRAME.size + BORDER * 2];
+    const outer = box(lo, lo, size, size);
+    const [front, back] = [quad(outer, 30), quad(outer, -34)];
+    g.lineStyle(10, INK, 1).strokePoints(back, true).strokePoints(front, true);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      g.fillStyle(shade(WOOD, -0.5 + 0.1 * (i % 2)), 1).fillPoints([front[i], front[j], back[j], back[i]], true);
+    }
+    g.fillStyle(WOOD, 1).fillPoints(front, true);
+    const lip = 12;
+    g.fillStyle(shade(WOOD, 0.28), 1).fillPoints(quad(box(lo + lip, lo + lip, size - lip * 2, size - lip * 2), 30), true);
+    g.fillStyle(shade(WOOD, -0.08), 1).fillPoints(quad(box(lo + lip * 2.2, lo + lip * 2.2, size - lip * 4.4, size - lip * 4.4), 30), true);
+    g.fillStyle(shade(WOOD, -0.6), 1).fillPoints(quad(box(FRAME.x - 6, FRAME.y - 6, FRAME.size + 12, FRAME.size + 12), 30), true);
+
+    drawPicture(new Tilted(g, at) as unknown as G, this.picture);
+
+    // Panels still face down, and those turning over: each spins about its middle, out of the frame.
+    const flips = this.flips.get(slot.playerId);
     for (let i = 0; i < GRID * GRID; i++) {
-      const row = Math.floor(i / GRID);
-      const col = i % GRID;
+      const [row, col] = [Math.floor(i / GRID), i % GRID];
       const up = (curr.flipped[row] >> col) & 1;
-      const flippedAt = flips?.get(i);
-      const turning = up && flippedAt !== undefined && now - flippedAt < FLIP_MS ? 1 - (now - flippedAt) / FLIP_MS : 0;
-      if (up && !turning) continue;
-      const w = (TILE - 6) * (up ? turning : 1);
-      const x = FRAME.x + col * TILE + (TILE - w) / 2;
-      const y = FRAME.y + row * TILE + 3;
-      // A dark backing fills the whole square, so no picture shows between face-down tiles.
-      if (!up) g.fillStyle(0x1a1442, 1).fillRect(FRAME.x + col * TILE, FRAME.y + row * TILE, TILE, TILE);
-      brick(g, x, y, w, TILE - 6, (row + col) % 2 ? 0x4a3f9a : 0x3b3185);
+      const since = up ? now - (flips?.get(i) ?? 0) : 0;
+      if (up && since >= FLIP_MS) continue;
+      const [x, y] = [FRAME.x + col * TILE, FRAME.y + row * TILE];
+      const color = (row + col) % 2 ? 0x5547ad : 0x453a96;
+      if (!up) {
+        g.fillStyle(INK, 1).fillPoints(quad(box(x, y, TILE, TILE)), true);
+        g.fillStyle(shade(color, -0.35), 1).fillPoints(quad(box(x + 3, y + 3, TILE - 6, TILE - 6), 2), true);
+        g.fillStyle(color, 1).fillPoints(quad(box(x + 5, y + 4, TILE - 10, TILE - 18), 6), true);
+        g.fillStyle(0xffffff, 0.16).fillPoints(quad(box(x + 14, y + 12, TILE - 28, 12), 6), true);
+        const c = at(x + TILE / 2, y + TILE / 2 - 4, 6);
+        g.fillStyle(0xffffff, 0.1).fillCircle(c.x, c.y, 30 * c.s);
+        continue;
+      }
+      // A quarter turn with its back showing; past that the picture's side would be, so it's gone.
+      const turn = (since / FLIP_MS) * (Math.PI / 2);
+      const half = (TILE / 2 - 4) * Math.cos(turn);
+      const rise = (TILE / 2 - 4) * Math.sin(turn);
+      const my = y + TILE / 2;
+      const pts = ([[x + 4, my - half, -rise], [x + TILE - 4, my - half, -rise], [x + TILE - 4, my + half, rise], [x + 4, my + half, rise]] as const).map(([a, b, z]) => at(a, b, z + 10));
+      const v = pts.map((p) => new Phaser.Math.Vector2(p.x, p.y));
+      g.fillStyle(shade(color, 0.35 * Math.sin(turn)), 1).fillPoints(v, true);
+      g.lineStyle(5, INK, 1).strokePoints(v, true);
     }
 
-    // The shell: a dome in the player's colour with a pattern on its back.
-    const x = lerp(prev.x, curr.x, t);
-    const y = lerp(prev.y, curr.y, t);
+    this.drawShell(slot, g, at, lerp(prev.x, curr.x, t), lerp(prev.y, curr.y, t), tipX, tipY);
+  }
+
+  /** The shell: a dome in the player's colour with a ring of plates, spinning as it slides. */
+  private drawShell(slot: Slot, g: G, at: Tipped, x: number, y: number, tipX: number, tipY: number) {
     const color = hex(slot.board.color);
-    softShadow(g, x + 5, y + SHELL_R * 0.9, SHELL_R * 2.1, SHELL_R);
-    ball(g, x, y, SHELL_R, color);
-    g.lineStyle(4, INK, 0.4);
-    const hexPts = Array.from({ length: 6 }, (_, k) => new Phaser.Math.Vector2(x + Math.cos((k * Math.PI) / 3) * SHELL_R * 0.48, y + Math.sin((k * Math.PI) / 3) * SHELL_R * 0.48));
-    g.strokePoints(hexPts, true);
-    for (const p of hexPts) g.lineBetween(p.x, p.y, x + (p.x - x) * 2, y + (p.y - y) * 2);
+    const speed = Math.hypot(tipX, tipY);
+    const spin = (this.spins.get(slot.playerId) ?? 0) + (speed > DEAD_ZONE ? (0.05 + speed * 0.2) * (this.game.loop.delta / 16.7) : 0);
+    this.spins.set(slot.playerId, spin);
+    const ring = (r: number, z: number, n = 28) =>
+      Array.from({ length: n }, (_, k) => {
+        const a = spin + (k / n) * Math.PI * 2;
+        const p = at(x + Math.cos(a) * r, y + Math.sin(a) * r, z);
+        return new Phaser.Math.Vector2(p.x, p.y);
+      });
+    const shadow = at(x + 10 + tipX * 14, y + 14 + tipY * 14);
+    g.fillStyle(0x05030f, 0.4).fillEllipse(shadow.x, shadow.y, SHELL_R * 2.2 * shadow.s, SHELL_R * 2.1 * shadow.s);
+    g.fillStyle(INK, 1).fillPoints(ring(SHELL_R + 6, 0), true);
+    g.fillStyle(0xf4f1ff, 1).fillPoints(ring(SHELL_R, 6), true);
+    // The dome, in layers that climb and get lighter.
+    for (const [r, z, by] of [[0.9, 14, -0.3], [0.84, 24, -0.12], [0.74, 34, 0], [0.58, 43, 0.08]]) g.fillStyle(shade(color, by), 1).fillPoints(ring(SHELL_R * r, z), true);
+    const hexagon = ring(SHELL_R * 0.4, 46, 6);
+    const rim = ring(SHELL_R * 0.84, 22, 6);
+    g.lineStyle(5, INK, 0.5).strokePoints(hexagon, true);
+    hexagon.forEach((p, k) => g.lineBetween(p.x, p.y, rim[k].x, rim[k].y));
+    const shine = at(x - SHELL_R * 0.3, y - SHELL_R * 0.38, 44);
+    g.fillStyle(0xffffff, 0.55).fillEllipse(shine.x, shine.y, SHELL_R * 0.5 * shine.s, SHELL_R * 0.3 * shine.s);
+  }
+}
+
+/** Just enough of Graphics to draw a picture on the tipped frame: every shape becomes points, moved to where they land. */
+class Tilted {
+  private width = 1;
+  private path: Point[] = [];
+
+  constructor(
+    private readonly g: G,
+    private readonly at: Tipped,
+  ) {}
+
+  private land(points: Point[]) {
+    return points.map(([x, y]) => this.at(x, y)).map((p) => new Phaser.Math.Vector2(p.x, p.y));
+  }
+  private fill(points: Point[]) {
+    this.g.fillPoints(this.land(points), true);
+    return this;
+  }
+  fillStyle(color: number, alpha = 1) {
+    this.g.fillStyle(color, alpha);
+    return this;
+  }
+  lineStyle(width: number, color: number, alpha = 1) {
+    this.width = width * SHRINK;
+    this.g.lineStyle(this.width, color, alpha);
+    return this;
+  }
+  fillRect(x: number, y: number, w: number, h: number) {
+    return this.fill([[x, y], [x + w, y], [x + w, y + h], [x, y + h]]);
+  }
+  fillRoundedRect(x: number, y: number, w: number, h: number, r: number) {
+    const corner = (cx: number, cy: number, from: number) => Array.from({ length: 5 }, (_, i): Point => [cx + Math.cos(from + (i / 4) * (Math.PI / 2)) * r, cy + Math.sin(from + (i / 4) * (Math.PI / 2)) * r]);
+    return this.fill([...corner(x + r, y + r, Math.PI), ...corner(x + w - r, y + r, -Math.PI / 2), ...corner(x + w - r, y + h - r, 0), ...corner(x + r, y + h - r, Math.PI / 2)]);
+  }
+  fillTriangle(ax: number, ay: number, bx: number, by: number, cx: number, cy: number) {
+    return this.fill([[ax, ay], [bx, by], [cx, cy]]);
+  }
+  fillEllipse(x: number, y: number, w: number, h: number) {
+    const n = Math.max(10, Math.min(36, Math.round(Math.max(w, h) / 9)));
+    return this.fill(Array.from({ length: n }, (_, i): Point => [x + (Math.cos((i / n) * Math.PI * 2) * w) / 2, y + (Math.sin((i / n) * Math.PI * 2) * h) / 2]));
+  }
+  fillCircle(x: number, y: number, r: number) {
+    return this.fillEllipse(x, y, r * 2, r * 2);
+  }
+  lineBetween(ax: number, ay: number, bx: number, by: number) {
+    const [a, b] = this.land([[ax, ay], [bx, by]]);
+    this.g.lineBetween(a.x, a.y, b.x, b.y);
+    return this;
+  }
+  beginPath() {
+    this.path = [];
+    return this;
+  }
+  arc(x: number, y: number, r: number, from: number, to: number) {
+    for (let i = 0; i <= 20; i++) this.path.push([x + Math.cos(from + ((to - from) * i) / 20) * r, y + Math.sin(from + ((to - from) * i) / 20) * r]);
+    return this;
+  }
+  strokePath() {
+    this.g.strokePoints(this.land(this.path));
+    return this;
   }
 }
 

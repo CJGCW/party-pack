@@ -7,7 +7,6 @@ export function createKeepGuard(root: HTMLElement, send: (input: unknown) => voi
   return createSteerPad<GuardPlayerState>(root, send, {
     scoring: 'survival',
     hint: 'Turn your phone like a steering wheel to swing your shield round your keep. Hold CATCH to catch a ball, let go to fire it!',
-    dragHint: 'Drag left and right on the dial to swing your shield round your keep. Hold CATCH to catch a ball, let go to fire it!',
     actions: [{ label: 'CATCH', input: { type: 'catch', held: true }, release: { type: 'catch', held: false } }],
     stats: (v) => {
       const balls = v.state?.balls ?? 0;

@@ -4,10 +4,10 @@ import type { GameInfo } from '../protocol';
 export const SNOW_CHASE: GameInfo = {
   id: 'snow-chase',
   name: 'Snow Chase',
-  description: 'Ski downhill by turning your phone, dodging trees and taking gates. After a minute the snow beast comes after you. Last one skiing wins.',
+  description: 'Ski downhill by turning your phone, dodging trees and taking gates. After a minute an enormous snowy Wumble comes after you. Last one skiing wins.',
   minPlayers: 1,
   maxPlayers: 8,
-  modes: [{ id: 'standard', name: 'Standard', description: '90 seconds a round. Outrun the beast for the bonus.' }],
+  modes: [{ id: 'standard', name: 'Standard', description: '90 seconds a round. Outrun the snow Wumble for the bonus.' }],
 };
 
 // A side-by-side boards game (see shared/boards.ts), scored by survival. Everyone skis the same

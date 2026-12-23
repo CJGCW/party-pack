@@ -4,31 +4,31 @@ import type { GameInfo } from '../protocol';
 export const TILE_TILT: GameInfo = {
   id: 'tile-tilt',
   name: 'Tile Tilt',
-  description: 'Tilt your phone like a tray to slide your shell over every tile in the frame. Each one flips to show part of a hidden picture. First to flip them all wins.',
+  description: 'Tilt your phone to tip a big picture frame and slide your shell over all 25 panels. Each one flips to show part of a hidden picture. The farther you tip it, the faster it slides. First to flip them all wins.',
   minPlayers: 1,
   maxPlayers: 8,
-  modes: [{ id: 'standard', name: 'Standard', description: '60 seconds a round.' }],
+  modes: [{ id: 'standard', name: 'Standard', description: '30 seconds a round.' }],
 };
 
 // A side-by-side boards game (see shared/boards.ts), scored as a race. Everyone gets the same
 // picture and the same start; the server rolls every shell.
 
-export const ROUND_MS = 60_000;
+export const ROUND_MS = 30_000;
 export const TICK_HZ = 30;
 
 // ---- The board, in its own units (a 1000 × 1000 square) -----------------------------------
 
 export const BOARD_SIZE = 1000;
-/** The frame's inside, and its tiles: GRID across and down. */
+/** The frame's inside, and its panels: GRID across and down. */
 export const FRAME = { x: 80, y: 80, size: 840 };
-export const GRID = 8;
+export const GRID = 5;
 export const TILE = FRAME.size / GRID;
-export const SHELL_R = 34;
-/** A full tilt pushes the shell this hard (units/s²); it slows by this share a second; it bounces back off the frame this much. */
-export const ACCEL = 1600;
-export const FRICTION = 1.4;
-export const MAX_SPEED = 950;
-export const BOUNCE = 0.45;
+export const SHELL_R = 54;
+/** The frame tips toward how the phone's held, all the way over in about half a second; the shell slides as fast as it's tipped. */
+export const TIP_SPEED = 2.2;
+export const MAX_SPEED = 430;
+/** As far as the frame tips, in degrees (for drawing). */
+export const MAX_TIP = 15;
 /** Tilt this small (0 to 1) counts as level, so a hand's tremble doesn't creep the shell about. */
 export const DEAD_ZONE = 0.06;
 
@@ -43,32 +43,23 @@ export function pictureFor(seed: number): Picture {
 export interface Shell {
   x: number;
   y: number;
-  vx: number;
-  vy: number;
+  /** How far the frame's tipped now, each way -1 to 1. */
+  tipX: number;
+  tipY: number;
 }
 
-/** Rolls the shell on by `dt` seconds with the frame tipped by `tilt` (each way -1 to 1). */
+/** Tips the frame toward `tilt` (each way -1 to 1) for `dt` seconds, and slides the shell downhill. */
 export function rollShell(s: Shell, tilt: { x: number; y: number }, dt: number) {
   const dead = (v: number) => (Math.abs(v) < DEAD_ZONE ? 0 : v);
-  s.vx += dead(tilt.x) * ACCEL * dt;
-  s.vy += dead(tilt.y) * ACCEL * dt;
-  const keep = Math.exp(-FRICTION * dt);
-  s.vx *= keep;
-  s.vy *= keep;
-  const speed = Math.hypot(s.vx, s.vy);
-  if (speed > MAX_SPEED) {
-    s.vx *= MAX_SPEED / speed;
-    s.vy *= MAX_SPEED / speed;
-  }
-  s.x += s.vx * dt;
-  s.y += s.vy * dt;
-  // Off the frame's sides.
+  const over = Math.max(1, Math.hypot(tilt.x, tilt.y));
+  const toward = (now: number, want: number) => now + Math.max(-TIP_SPEED * dt, Math.min(TIP_SPEED * dt, want - now));
+  s.tipX = toward(s.tipX, dead(tilt.x) / over);
+  s.tipY = toward(s.tipY, dead(tilt.y) / over);
+  // The frame's sides hold it in.
   const lo = FRAME.x + SHELL_R;
   const hi = FRAME.x + FRAME.size - SHELL_R;
-  if (s.x < lo) [s.x, s.vx] = [lo, -s.vx * BOUNCE];
-  if (s.x > hi) [s.x, s.vx] = [hi, -s.vx * BOUNCE];
-  if (s.y < lo) [s.y, s.vy] = [lo, -s.vy * BOUNCE];
-  if (s.y > hi) [s.y, s.vy] = [hi, -s.vy * BOUNCE];
+  s.x = Math.max(lo, Math.min(hi, s.x + s.tipX * MAX_SPEED * dt));
+  s.y = Math.max(lo, Math.min(hi, s.y + s.tipY * MAX_SPEED * dt));
 }
 
 /** The tile under a point (row * GRID + col). */
@@ -84,6 +75,9 @@ export function tileAt(x: number, y: number) {
 export interface TiltBoardState {
   x: number;
   y: number;
+  /** How far the frame's tipped, each way -1 to 1. */
+  tipX: number;
+  tipY: number;
   /** Which tiles are face up: a number per row, a bit per column. */
   flipped: number[];
 }

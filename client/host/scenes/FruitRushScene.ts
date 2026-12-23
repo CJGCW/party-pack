@@ -2,14 +2,16 @@ import Phaser from 'phaser';
 import type { ArenaHostView } from '../../../shared/arena';
 import { FRUIT_R, PLAYER_R, WORLD, type FruitWorld } from '../../../shared/games/fruitRush';
 import { GOLD, INK, WOOD, ball, glow, shade, softShadow } from '../art';
+import { Cast, crewFor, spot } from '../crew';
 import { ArenaScene } from '../arenaScene';
 import { burst } from '../fx';
 import { hex } from '../theme';
 
+const TALL = 108;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const FRUIT_COLORS = [0xff5d73, 0xff9f43, 0x4cd37a, 0xb48cff];
 
-/** The TV during Fruit Rush: the yard, fruit falling in (a shadow growing where it'll land), and everyone rolling about. */
+/** The TV during Fruit Rush: the yard, fruit falling in (a shadow growing where it'll land), and everyone running about. */
 export class FruitRushScene extends ArenaScene<FruitWorld> {
   static readonly KEY = 'fruit-rush';
   protected readonly title = 'FRUIT RUSH';
@@ -17,8 +19,14 @@ export class FruitRushScene extends ArenaScene<FruitWorld> {
   protected readonly worldW = WORLD;
   protected readonly worldH = WORLD;
 
+  private cast: Cast | null = null;
+
   constructor() {
     super(FruitRushScene.KEY);
+  }
+
+  protected setup() {
+    this.cast = null;
   }
 
   /** Fruit that's gone has been picked up: a little sparkle where it was. */
@@ -39,7 +47,7 @@ export class FruitRushScene extends ArenaScene<FruitWorld> {
     g.lineStyle(4, shade(WOOD, 0.3), 1).strokeRect(9, 9, WORLD - 18, WORLD - 18);
   }
 
-  protected drawWorld(g: Phaser.GameObjects.Graphics, prev: FruitWorld, curr: FruitWorld, t: number) {
+  protected drawWorld(g: Phaser.GameObjects.Graphics, prev: FruitWorld, curr: FruitWorld, t: number, time: number) {
     for (const f of curr.fruit) {
       const color = f.gold ? 0xffd166 : FRUIT_COLORS[f.id % FRUIT_COLORS.length];
       if (f.falling < 1) {
@@ -55,12 +63,18 @@ export class FruitRushScene extends ArenaScene<FruitWorld> {
       g.fillStyle(INK, 1).fillEllipse(f.x + 6, f.y - FRUIT_R * 1.02, 18, 11);
       g.fillStyle(0x4cd37a, 1).fillEllipse(f.x + 6, f.y - FRUIT_R * 1.02, 14, 7);
     }
-    for (const p of curr.players) {
+    // Whoever's furthest down the yard in front.
+    const cast = (this.cast ??= new Cast(this, this.worldLayer, TALL * this.worldScale));
+    cast.begin();
+    for (const p of [...curr.players].sort((a, b) => a.y - b.y)) {
       const was = prev.players.find((o) => o.playerId === p.playerId);
       const x = was ? lerp(was.x, p.x, t) : p.x;
       const y = was ? lerp(was.y, p.y, t) : p.y;
-      softShadow(g, x + 4, y + PLAYER_R * 0.85, PLAYER_R * 2, PLAYER_R * 0.9);
-      ball(g, x, y, PLAYER_R, hex(p.color));
+      const [dx, dy] = was ? [p.x - was.x, p.y - was.y] : [0, 0];
+      spot(g, x, y + PLAYER_R * 0.8, PLAYER_R * 2, hex(p.color));
+      const step = Math.sin(time / 70 + p.x / 40) * Math.min(1, Math.hypot(dx, dy) / 12);
+      cast.put(p.playerId, crewFor(this.view!.players.findIndex((o) => o.playerId === p.playerId), hex(p.color)), x, y + PLAYER_R * 0.85 - Math.abs(step) * 5, TALL, { lean: Phaser.Math.Clamp(dx / 70, -0.28, 0.28) + step * 0.07 });
     }
+    cast.end();
   }
 }

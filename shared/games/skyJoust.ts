@@ -4,7 +4,7 @@ import type { GameInfo } from '../protocol';
 export const SKY_JOUST: GameInfo = {
   id: 'sky-joust',
   name: 'Sky Joust',
-  description: 'Fly your mount round a cave: turn your phone to steer, tap to flap. Crash into a rival from above to knock them down; stay out of the lava. Three lives each. Last flyer wins.',
+  description: 'Fly round a cave on strapped-on wings: turn your phone to steer, tap to flap. Crash into a rival from above to knock them down; stay out of the lava. Three lives each. Last flyer wins.',
   minPlayers: 1,
   maxPlayers: 8,
   modes: [{ id: 'standard', name: 'Standard', description: 'Three lives; last flyer wins.' }],
@@ -26,12 +26,22 @@ export const FLAP_SPEED = 560;
 export const STEER_ACCEL = 1600;
 export const MAX_VX = 460;
 export const AIR_DRAG = 0.8;
-/** In a clash, you need to be at least this much higher to win it (else you just bounce apart). */
-export const CLASH_MARGIN = 10;
+/**
+ * What counts as hitting something is the rider's body as it's drawn: a box this far either side of them,
+ * up from their middle and down to their feet (RIDER_R). The wings and lance are only for show.
+ */
+export const BODY_HALF = 25;
+export const BODY_UP = 34;
+/** In a clash, you need to be at least this much higher as you touch to win it (else you just bounce apart). */
+export const CLASH_MARGIN = 14;
+/** Level riders bounce apart this fast, and have to come apart before they can clash again. */
+export const BOUNCE_SPEED = 380;
 /** After losing a life: back after RESPAWN_MS, and safe from clashes for SAFE_MS after that. */
 export const RESPAWN_MS = 1_400;
 export const SAFE_MS = 1_500;
 
+/** The ledges are solid: you land on top, bump your head underneath and stop at the ends. This thick. */
+export const LEDGE_H = 24;
 /** The ledges: left edge, top, width (the cave wraps, so ones at the sides join up). */
 export const LEDGES: [number, number, number][] = [
   [0, 230, 260],
@@ -65,6 +75,8 @@ export interface JousterView {
 }
 
 export interface JoustWorld {
+  /** Counts up as level riders bounce off each other. */
+  bounces: number;
   riders: JousterView[];
 }
 

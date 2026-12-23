@@ -9,7 +9,10 @@ import {
   REVEAL_MS,
   SKETCH_IT,
   blanks,
-  wordFor,
+  hintLetters,
+  isClose,
+  wordDeck,
+  wordForms,
   type SketchInput,
   type SketchPhase,
   type SketchView,
@@ -31,7 +34,9 @@ const ARTIST_MAX = 250;
 export class SketchIt implements MiniGame {
   private phase: SketchPhase = 'draw';
   private puzzleIndex = 0;
-  private seed = 0;
+  /** The game's words, shuffled, dealt from the top. */
+  private deck = wordDeck(Math.floor(Math.random() * 2 ** 31));
+  private dealt = 0;
   private order: string[] = [];
   private turn = 0;
   private word = '';
@@ -39,7 +44,7 @@ export class SketchIt implements MiniGame {
   private pointCount = 0;
   private turnStartedAt = 0;
   private gotIt = new Map<string, number>();
-  private misses = new Map<string, string[]>();
+  private misses = new Map<string, { text: string; close: boolean }[]>();
   private turnPoints = new Map<string, number>();
   private roundPoints = new Map<string, number>();
   private points = new Map<string, number>();
@@ -65,7 +70,6 @@ export class SketchIt implements MiniGame {
 
   private startPuzzle(index: number) {
     this.puzzleIndex = index;
-    this.seed = Math.floor(Math.random() * 2 ** 31);
     const ids = this.ctx.players().map((p) => p.id);
     // Everyone draws once (twice with two of you), starting with someone different each round.
     const once = [...ids.slice(index % ids.length), ...ids.slice(0, index % ids.length)];
@@ -81,7 +85,7 @@ export class SketchIt implements MiniGame {
 
   private startTurn(turn: number) {
     this.turn = turn;
-    this.word = wordFor(this.seed, turn);
+    this.word = this.deck[this.dealt++ % this.deck.length];
     this.strokes = [];
     this.pointCount = 0;
     this.gotIt.clear();
@@ -90,7 +94,7 @@ export class SketchIt implements MiniGame {
     this.turnStartedAt = Date.now();
     this.phase = 'draw';
     this.after(DRAW_MS, () => this.endTurn());
-    // Halfway through, a letter shows: everyone hears about it.
+    // Halfway through, letters show: everyone hears about it.
     setTimeout(() => this.phase === 'draw' && this.turn === turn && this.syncAll(), DRAW_MS * HINT_AT + 50);
     this.syncAll();
   }
@@ -124,14 +128,14 @@ export class SketchIt implements MiniGame {
     }
     if (input.type !== 'guess' || typeof input.text !== 'string' || this.gotIt.has(playerId)) return;
     const text = input.text.slice(0, 40);
-    if (matchAnswer(text, [[this.word]]) === 0) {
+    if (matchAnswer(text, [wordForms(this.word)]) === 0) {
       const ms = Date.now() - this.turnStartedAt;
       this.gotIt.set(playerId, ms);
       this.turnPoints.set(playerId, GUESS_BASE + Math.round(GUESS_SPEED * Math.max(0, 1 - ms / DRAW_MS)));
       if (this.guessers().every((id) => this.gotIt.has(id))) return this.endTurn();
       this.syncAll();
     } else {
-      this.misses.set(playerId, [...(this.misses.get(playerId) ?? []), text].slice(-6));
+      this.misses.set(playerId, [...(this.misses.get(playerId) ?? []), { text, close: isClose(text, this.word) }].slice(-6));
       this.syncPlayer(playerId);
     }
   }
@@ -178,11 +182,12 @@ export class SketchIt implements MiniGame {
     this.syncAll();
   }
 
-  /** The word as everyone but the artist sees it: blanks, a letter after halfway, all of it at the reveal. */
+  /** The word as everyone but the artist sees it: blanks, first letters after halfway, all of it at the reveal. */
   private shownWord(forArtist: boolean) {
-    if (forArtist || this.phase !== 'draw') return this.word.toUpperCase();
-    const hint = Date.now() - this.turnStartedAt >= DRAW_MS * HINT_AT ? [0] : [];
-    return blanks(this.word, hint);
+    if (forArtist || this.phase !== 'draw') return wordForms(this.word)[0].toUpperCase();
+    const hint = Date.now() - this.turnStartedAt >= DRAW_MS * HINT_AT;
+    const [word] = wordForms(this.word);
+    return blanks(word, hint ? hintLetters(word) : []);
   }
 
   private view(forId?: string): SketchView {

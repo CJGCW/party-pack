@@ -1,5 +1,4 @@
 import {
-  ARENA_R,
   BALL_R,
   BALL_SPEED,
   BALL_SPEEDUP,
@@ -7,7 +6,6 @@ import {
   BRICK_RINGS,
   BRICKS_PER_RING,
   CATCH_HOLD_MS,
-  CENTER,
   CORE_R,
   KEEP_GUARD,
   MAX_BALL_SPEED,
@@ -18,6 +16,9 @@ import {
   SHIELD_SWING,
   STEER_FULL,
   TICK_HZ,
+  WALL,
+  WORLD_H,
+  WORLD_W,
   keepCenter,
   keepFacing,
   type GuardInput,
@@ -30,6 +31,8 @@ import { seededRandom } from './random';
 
 /** Balls move in this many small steps a tick, so a fast one can't skip through a brick. */
 const SUBSTEPS = 3;
+/** A new ball heads for someone's keep, give or take this much (radians). */
+const LAUNCH_SPREAD = 0.45;
 /** How fast a shield can swing round (radians a second). */
 const SHIELD_RATE = 7;
 
@@ -69,6 +72,8 @@ export interface Arena {
   launched: number;
   /** Fallen keeps' balls, for their ids. */
   extras: number;
+  bats: number;
+  bounces: number;
 }
 
 /** An angle brought into (-π, π]. */
@@ -95,6 +100,8 @@ export function newArena(seed: number, playerIds: string[]): Arena {
     balls: [],
     launched: 0,
     extras: 0,
+    bats: 0,
+    bounces: 0,
   };
 }
 
@@ -129,7 +136,7 @@ function bounce(b: Ball, nx: number, ny: number) {
 }
 
 /** Runs one small step of a ball against a keep, `ms` into the round. Returns true if it knocked the keep out. */
-function hitKeep(b: Ball, k: Keep, ms: number): boolean {
+function hitKeep(a: Arena, b: Ball, k: Keep, ms: number): boolean {
   const dx = b.x - k.x;
   const dy = b.y - k.y;
   const dist = Math.hypot(dx, dy) || 1;
@@ -177,6 +184,7 @@ function hitKeep(b: Ball, k: Keep, ms: number): boolean {
         return false;
       }
       b.hot = false;
+      a.bats++;
       const speed = Math.hypot(b.vx, b.vy);
       bounce(b, nx, ny);
       const english = Math.max(-1, Math.min(1, off / SHIELD_HALF)) * 0.6 * speed;
@@ -186,6 +194,31 @@ function hitKeep(b: Ball, k: Keep, ms: number): boolean {
     }
   }
   return false;
+}
+
+/** A ball from the middle of the arena, toward one of the keeps still standing (never just up and down between two walls). */
+function launch(a: Arena, id: number) {
+  const standing = a.keeps.filter((k) => k.alive);
+  const at = standing[Math.floor(a.random() * standing.length)] ?? a.keeps[0];
+  const angle = Math.atan2(at.y - WORLD_H / 2, at.x - WORLD_W / 2) + (a.random() * 2 - 1) * LAUNCH_SPREAD;
+  a.balls.push({ id, x: WORLD_W / 2, y: WORLD_H / 2, vx: Math.cos(angle), vy: Math.sin(angle) });
+}
+
+/** Bounces a ball off the walls, with a little wobble so nothing goes back and forth for ever. */
+function hitWalls(a: Arena, b: Ball) {
+  const [left, right, top, bottom] = [WALL + BALL_R, WORLD_W - WALL - BALL_R, WALL + BALL_R, WORLD_H - WALL - BALL_R];
+  const side = (b.x < left && b.vx < 0) || (b.x > right && b.vx > 0);
+  const end = (b.y < top && b.vy < 0) || (b.y > bottom && b.vy > 0);
+  if (side) b.vx = -b.vx;
+  if (end) b.vy = -b.vy;
+  b.x = Math.max(left, Math.min(right, b.x));
+  b.y = Math.max(top, Math.min(bottom, b.y));
+  if (!side && !end) return;
+  a.bounces++;
+  const wobble = (a.random() - 0.5) * 0.3;
+  const [vx, vy] = [b.vx * Math.cos(wobble) - b.vy * Math.sin(wobble), b.vx * Math.sin(wobble) + b.vy * Math.cos(wobble)];
+  // Not so much that it turns back into the wall.
+  if (Math.sign(vx) === Math.sign(b.vx) && Math.sign(vy) === Math.sign(b.vy)) [b.vx, b.vy] = [vx, vy];
 }
 
 /** Moves everything on by `dt` seconds, `ms` into the round. Returns those whose keep fell. */
@@ -199,11 +232,8 @@ export function play(a: Arena, dt: number, ms: number): string[] {
       else seat(k, k.held);
     }
   }
-  // New balls, from the middle in a random direction.
-  while (a.launched < BALL_TIMES.length && ms >= BALL_TIMES[a.launched]) {
-    const angle = a.random() * Math.PI * 2;
-    a.balls.push({ id: ++a.launched, x: CENTER, y: CENTER, vx: Math.cos(angle), vy: Math.sin(angle) });
-  }
+  // New balls, from the middle.
+  while (a.launched < BALL_TIMES.length && ms >= BALL_TIMES[a.launched]) launch(a, ++a.launched);
   const speed = speedAt(ms);
   const h = dt / SUBSTEPS;
   for (const b of a.balls) {
@@ -212,24 +242,12 @@ export function play(a: Arena, dt: number, ms: number): string[] {
       [b.vx, b.vy] = [(b.vx / v) * speed, (b.vy / v) * speed];
       b.x += b.vx * h;
       b.y += b.vy * h;
-      // The arena's rim, with a little wobble so nothing bounces back and forth for ever.
-      const cx = b.x - CENTER;
-      const cy = b.y - CENTER;
-      const fromCenter = Math.hypot(cx, cy);
-      if (fromCenter > ARENA_R - BALL_R && b.vx * cx + b.vy * cy > 0) {
-        bounce(b, cx / fromCenter, cy / fromCenter);
-        const wobble = (a.random() - 0.5) * 0.3;
-        [b.vx, b.vy] = [b.vx * Math.cos(wobble) - b.vy * Math.sin(wobble), b.vx * Math.sin(wobble) + b.vy * Math.cos(wobble)];
-        [b.x, b.y] = [CENTER + (cx / fromCenter) * (ARENA_R - BALL_R), CENTER + (cy / fromCenter) * (ARENA_R - BALL_R)];
-      }
-      for (const k of a.keeps) if (hitKeep(b, k, ms)) out.push(k.playerId);
+      hitWalls(a, b);
+      for (const k of a.keeps) if (hitKeep(a, b, k, ms)) out.push(k.playerId);
     }
   }
   // A fallen keep sends one more ball into play.
-  for (const _ of out) {
-    const angle = a.random() * Math.PI * 2;
-    a.balls.push({ id: BALL_TIMES.length + ++a.extras, x: CENTER, y: CENTER, vx: Math.cos(angle), vy: Math.sin(angle) });
-  }
+  for (const _ of out) launch(a, BALL_TIMES.length + ++a.extras);
   return out;
 }
 
@@ -272,6 +290,8 @@ class KeepGuard extends ArenaGame<Arena, GuardWorld, GuardPlayerState> {
         alive: k.alive,
       })),
       balls: a.balls.map((b) => ({ id: b.id, x: Math.round(b.x), y: Math.round(b.y), hot: !!(b.hot || b.held) })),
+      bats: a.bats,
+      bounces: a.bounces,
     };
   }
 

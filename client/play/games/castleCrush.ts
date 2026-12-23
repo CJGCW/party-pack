@@ -50,7 +50,7 @@ export function createCastleCrush(root: HTMLElement, send: (input: unknown) => v
   const statsEl = h('div', { class: 'pd-stats' });
   root.append(h('div', { class: 'pd' }, h('div', { class: 'wr-top' }, headerEl, timerEl, scoreEl), aimEl, infoEl, statsEl));
 
-  const steer = new Steer(null, {});
+  const steer = new Steer();
 
   const canAim = () => !!view && view.phase === 'aim' && view.hasBoard && !view.locked;
 

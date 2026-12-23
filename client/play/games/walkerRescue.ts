@@ -1,4 +1,5 @@
-import { CELL, COLS, ROWS, SKILLS, WALKERS, WALKER_LEVELS, type Mark, type RescueInput, type RescuePlayerView, type Skill } from '../../../shared/games/walkerRescue';
+import { CELL, COLS, ROWS, SKILLS, WALKERS, WALKER_LEVELS, WALKER_TALL, walkerArt, type Mark, type RescueInput, type RescuePlayerView, type Skill } from '../../../shared/games/walkerRescue';
+import { STANDALONE_BOX, standaloneSvg } from '../../../shared/critterArt';
 import { boardsClock, boardsInfo, isPlaying } from '../boards';
 import { h } from '../dom';
 import type { Controller } from '../main';
@@ -13,6 +14,18 @@ export function createWalkerRescue(root: HTMLElement, send: (input: unknown) => 
   let phaseEndsAt = 0;
   let chosen: Skill | null = null;
   let scale = 1;
+  /** The walkers' pictures, each made when it's first out. */
+  const art = new Map<number, HTMLImageElement>();
+  const artFor = (id: number) => {
+    let img = art.get(id);
+    if (!img) {
+      img = new Image();
+      const { kind, traits } = walkerArt(id);
+      img.src = `data:image/svg+xml;base64,${btoa(standaloneSvg(kind, traits, 96, { shadow: false }))}`;
+      art.set(id, img);
+    }
+    return img;
+  };
 
   const headerEl = h('span');
   const timerEl = h('span', { class: 'wr-timer' });
@@ -110,8 +123,10 @@ export function createWalkerRescue(root: HTMLElement, send: (input: unknown) => 
     ctx.fillRect(exit.x * CELL - 12, (exit.y - 3) * CELL, 24, 3 * CELL);
     for (const m of s.marks) drawMark(m);
     for (const w of s.walkers) {
-      ctx.fillStyle = w.doing === 'dig' ? '#ffd166' : w.doing === 'build' ? '#5ec8f2' : '#ffffff';
-      ctx.fillRect(w.x * CELL + 1, (w.y - 1) * CELL - 4, CELL - 2, CELL + 4);
+      const img = artFor(w.id);
+      const size = (WALKER_TALL * STANDALONE_BOX) / 100;
+      // (Until its picture's in, the next update draws it.)
+      if (img.complete && img.naturalWidth) ctx.drawImage(img, w.x * CELL + CELL / 2 - size / 2, (w.y + 1) * CELL + 1 - size * 0.929, size, size);
     }
   }
 

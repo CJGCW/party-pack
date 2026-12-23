@@ -5,9 +5,22 @@ import type { BoardView } from '../../../shared/boards';
 import { BOARD_H, BOARD_W, type BeatRound, type BeatState, type Judgement } from '../../../shared/games/powerBeat';
 import { serverNow } from '../../clock';
 import { BoardsScene, type BoardSlot } from '../boardsScene';
+import { lag } from '../sound/engine';
+import { playToClock, tuneFor, type Parts, type Style } from '../sound/music';
 import { hex } from '../theme';
 
 type Slot = BoardSlot<BeatState, BeatState>;
+
+/** Each round's kind of song, quicker as they go on. */
+const SONGS: Style[] = ['sport', 'dance', 'arcade', 'chase'];
+
+/** Who's playing `beat` beats in: the drums from the off, then everyone joins in; now and then the tune drops out for a bar and comes back. */
+function band(beat: number): Parts {
+  if (beat < 8) return { bass: false, comp: false, lead: false, hats: beat >= 4 };
+  if (beat < 16) return { comp: false, lead: false };
+  if (beat < 24) return { lead: false };
+  return { lead: beat % 32 < 28, comp: beat % 32 < 28 };
+}
 
 /** A judgement shows for this long. */
 const JUDGE_MS = 450;
@@ -21,6 +34,7 @@ export class PowerBeatScene extends BoardsScene<BeatState, BeatRound> {
   protected readonly boardW = BOARD_W;
   protected readonly boardH = BOARD_H;
   private judgedAt = new Map<string, number>();
+  private song: { epoch: number; stop: () => void } | null = null;
 
   constructor() {
     super(PowerBeatScene.KEY);
@@ -32,6 +46,22 @@ export class PowerBeatScene extends BoardsScene<BeatState, BeatRound> {
 
   protected resultTitle(board: BoardView<BeatState>) {
     return { title: `${board.boardScore} kW`, good: board.place === 1 };
+  }
+
+  /** The song stops when the game does. */
+  protected setup() {
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.playSong(null));
+  }
+
+  /** Each round's song, on the clock the phones are judged by, a touch early to make up for slow speakers. */
+  private playSong(round: BeatRound | null) {
+    if ((round?.epoch ?? null) === (this.song?.epoch ?? null)) return;
+    this.song?.stop();
+    this.song = null;
+    if (!round) return;
+    const { epoch, period } = round;
+    const tune = tuneFor(`power-beat-${this.view!.puzzleNumber}`, SONGS[(this.view!.puzzleNumber - 1) % SONGS.length], { bpm: 60_000 / period });
+    this.song = { epoch, ...playToClock(tune, () => (serverNow() + lag() * 1000 - epoch) / period, band) };
   }
 
   protected onSnapshot(slot: Slot, prev: BeatState, next: BeatState) {
@@ -49,6 +79,7 @@ export class PowerBeatScene extends BoardsScene<BeatState, BeatRound> {
 
   protected drawBoard(slot: Slot, g: Phaser.GameObjects.Graphics) {
     const v = this.view!;
+    if (slot === this.slots[0]) this.playSong(v.phase === 'ready' || v.phase === 'play' ? v.round : null);
     const s = slot.curr!.snap;
     const round = v.round;
     // The beat: a pulse that flashes on each beat and fades.

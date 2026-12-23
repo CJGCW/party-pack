@@ -13,7 +13,7 @@ afterEach(() => {
   mock.timers.reset();
 });
 
-/** A player who heads for the nearest face-down tile, easing off as they get there. */
+/** A player who heads for the nearest face-down panel, easing off as they get there. */
 function steerToNearest(f: Frame) {
   let best = -1;
   let bestD = Infinity;
@@ -25,28 +25,29 @@ function steerToNearest(f: Frame) {
     if (d < bestD) [best, bestD] = [i, d];
   });
   const c = centre(best);
-  const want = Math.min(500, bestD * 3);
-  const dx = (c.x - f.shell.x) / (bestD || 1);
-  const dy = (c.y - f.shell.y) / (bestD || 1);
-  const clamp = (v: number) => Math.max(-1, Math.min(1, v));
-  return { x: clamp((dx * want - f.shell.vx) / 300), y: clamp((dy * want - f.shell.vy) / 300) };
+  const d = Math.max(60, bestD);
+  return { x: (c.x - f.shell.x) / d, y: (c.y - f.shell.y) / d };
 }
 
 describe('Tile Tilt', () => {
-  it('the shell rolls downhill and bounces off the frame, never leaving it', () => {
-    const s = { x: 500, y: 500, vx: 0, vy: 0 };
-    for (let i = 0; i < 90; i++) rollShell(s, { x: 1, y: 0 }, 1 / TICK_HZ);
-    assert.equal(s.x, FRAME.x + FRAME.size - SHELL_R, 'resting against the right side');
-    assert.ok(Math.abs(s.y - 500) < 1);
+  it('the frame tips after the phone, the shell slides faster the farther it is tipped, and its sides hold it in', () => {
+    const slide = (x: number, ticks: number) => {
+      const s = { x: 500, y: 500, tipX: 0, tipY: 0 };
+      for (let i = 0; i < ticks; i++) rollShell(s, { x, y: 0 }, 1 / TICK_HZ);
+      return s;
+    };
+    assert.ok(slide(1, 3).tipX < 0.5, 'it takes a moment to tip');
+    assert.ok(slide(1, 20).x - 500 > (slide(0.4, 20).x - 500) * 1.5);
+    const end = slide(1, 90);
+    assert.equal(end.x, FRAME.x + FRAME.size - SHELL_R, 'resting against the right side');
+    assert.equal(end.y, 500);
     // A hand's tremble doesn't move it.
-    const still = { x: 500, y: 500, vx: 0, vy: 0 };
-    for (let i = 0; i < 90; i++) rollShell(still, { x: 0.03, y: -0.04 }, 1 / TICK_HZ);
-    assert.deepEqual([still.x, still.y], [500, 500]);
+    assert.equal(slide(0.03, 90).x, 500);
   });
 
-  it('flips the tiles the shell passes over; a careful player clears the frame well inside the round', () => {
+  it('flips the panels the shell passes over; a careful player clears the frame well inside the round', () => {
     const f = newFrame();
-    assert.equal(f.count, 1, 'the tile it starts on');
+    assert.equal(f.count, 1, 'the panel it starts on');
     let done = false;
     let ms = 0;
     for (; ms < ROUND_MS && !done; ms += 1000 / TICK_HZ) {
@@ -54,7 +55,7 @@ describe('Tile Tilt', () => {
       done = stepFrame(f, 1 / TICK_HZ);
     }
     assert.ok(done, `only ${f.count} flipped`);
-    assert.ok(ms < 45_000, `took ${ms / 1000}s`);
+    assert.ok(ms < 22_000, `took ${ms / 1000}s`);
   });
 
   it('finishing first scores the most; unfinished frames score for how much they flipped', () => {

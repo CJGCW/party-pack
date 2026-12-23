@@ -1,14 +1,14 @@
 // The phone for a game you play by tipping the phone (held flat like a tray; see ./steer): a level
-// showing the tilt, "Level here", the motion-permission button, and the boards' out/result
+// showing the tilt, "Level here", the tilt gate (see ./tiltGate), and the boards' out/result
 // screens. It sends { type: 'tilt', x, y } (each -1 to 1) on a steady timer while the player's in.
-// Without motion sensors, dragging on the level tips it instead.
+// There's no other way to play: until the phone's tilt is working, the gate covers the controls.
 
 import type { BoardsPlayerView, BoardsScoring } from '../../shared/boards';
 import { boardsClock, boardsInfo, isPlaying } from './boards';
 import { h } from './dom';
 import type { Controller } from './main';
-import { needsMotionPermission, requestMotionPermission, sensorsLive } from './motion';
 import { Steer } from './steer';
+import { createTiltGate } from './tiltGate';
 
 /** Tilt goes to the server at most this often, and only when it's changed this much. */
 const SEND_MS = 33;
@@ -16,9 +16,8 @@ const SEND_CHANGE = 0.02;
 
 export interface TiltPadOptions<P> {
   scoring: BoardsScoring;
-  /** What to tell the player (with sensors, and without, when they drag on the level instead). */
+  /** What to tell the player. */
   hint: string;
-  dragHint: string;
   stats: (v: BoardsPlayerView<P>) => string;
   score?: (v: BoardsPlayerView<P>) => string;
   ended?: (v: BoardsPlayerView<P>) => string;
@@ -36,16 +35,16 @@ export function createTiltPad<P>(root: HTMLElement, send: (input: unknown) => vo
   const bubble = h('div', { class: 'tt-bubble' });
   const level = h('div', { class: 'tt-level' }, h('div', { class: 'tt-ring' }), bubble);
   const hintEl = h('div', { class: 'pd-hint' });
-  const permissionBtn = h('button', { class: 'secondary', type: 'button' }, 'Turn on tilt') as HTMLButtonElement;
   const recentreBtn = h('button', { class: 'secondary', type: 'button' }, 'Level here') as HTMLButtonElement;
-  const controlsEl = h('div', { class: 'pd-aim' }, level, hintEl, permissionBtn, recentreBtn);
+  const controlsEl = h('div', { class: 'pd-aim' }, level, hintEl, recentreBtn);
   const infoTitle = h('div', { class: 'pd-info-title' });
   const infoLines = h('div', { class: 'pd-info-lines' });
   const infoEl = h('div', { class: 'pd-info' }, infoTitle, infoLines);
   const statsEl = h('div', { class: 'pd-stats' });
   root.append(h('div', { class: 'pd tt' }, h('div', { class: 'wr-top' }, headerEl, timerEl, scoreEl), controlsEl, infoEl, statsEl));
 
-  const steer = new Steer(level);
+  const steer = new Steer();
+  const gate = createTiltGate(controlsEl);
 
   /** On a timer rather than the screen's refresh, so it keeps going even if the phone slows its screen down. */
   function readAndSend() {
@@ -72,8 +71,6 @@ export function createTiltPad<P>(root: HTMLElement, send: (input: unknown) => vo
   }
 
   recentreBtn.addEventListener('click', () => steer.recentre());
-  permissionBtn.addEventListener('click', () => void requestMotionPermission().then(render));
-
   function render() {
     if (!view) return;
     const v = view;
@@ -83,9 +80,8 @@ export function createTiltPad<P>(root: HTMLElement, send: (input: unknown) => vo
     setRunning(playing);
     controlsEl.hidden = !playing;
     infoEl.hidden = playing;
-    permissionBtn.hidden = !needsMotionPermission();
-    recentreBtn.hidden = !sensorsLive();
-    hintEl.textContent = sensorsLive() ? options.hint : options.dragHint;
+    gate.check();
+    hintEl.textContent = options.hint;
     const info = boardsInfo(v as BoardsPlayerView<unknown>, options.scoring, {
       ended: options.ended as ((v: BoardsPlayerView<unknown>) => string) | undefined,
       score: options.score as ((v: BoardsPlayerView<unknown>) => string) | undefined,
@@ -97,6 +93,7 @@ export function createTiltPad<P>(root: HTMLElement, send: (input: unknown) => vo
 
   function tick() {
     if (!view) return;
+    gate.check();
     const clock = boardsClock(view as BoardsPlayerView<unknown>, phaseEndsAt);
     timerEl.textContent = clock.text;
     timerEl.classList.toggle('low', clock.low);

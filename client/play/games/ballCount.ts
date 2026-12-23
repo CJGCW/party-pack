@@ -2,8 +2,8 @@ import { MAX_BALLS, guessPoints, type CountInput, type CountPlayerView } from '.
 import { ordinal } from '../boards';
 import { h } from '../dom';
 import type { Controller } from '../main';
-import { needsMotionPermission, requestMotionPermission, sensorsLive } from '../motion';
 import { Steer } from '../steer';
+import { createTiltGate } from '../tiltGate';
 
 /** The box (its own units), the balls' size, and how they move. */
 const BOX_W = 1;
@@ -16,8 +16,7 @@ const KNOCK_SPEED = 0.3;
 const KNOCK_GAP_MS = 45;
 
 /**
- * The balls roll about in a box inside the phone (tilt it, or drag on the box without motion
- * sensors), and every knock against the side buzzes and clicks: a phone can't say whether it really
+ * The balls roll about in a box inside the phone (tilt it), and every knock against the side buzzes and clicks: a phone can't say whether it really
  * buzzed (it won't on silent), so the click always plays. Then guess how many.
  */
 export function createBallCount(root: HTMLElement, send: (input: unknown) => void): Controller {
@@ -40,15 +39,15 @@ export function createBallCount(root: HTMLElement, send: (input: unknown) => voi
   const numberEl = h('div', { class: 'bc-number' });
   const submit = h('button', { type: 'button' }, 'That many!') as HTMLButtonElement;
   const guessEl = h('div', { class: 'bc-guess' }, minus, numberEl, plus);
-  const permissionBtn = h('button', { class: 'secondary', type: 'button' }, 'Turn on tilting') as HTMLButtonElement;
   const hintEl = h('div', { class: 'pd-hint' });
-  const feelEl = h('div', { class: 'pd-aim' }, boxEl, hintEl, permissionBtn, guessEl, submit);
+  const feelEl = h('div', { class: 'pd-aim' }, boxEl, hintEl, guessEl, submit);
   const infoTitle = h('div', { class: 'pd-info-title' });
   const infoLines = h('div', { class: 'pd-info-lines' });
   const infoEl = h('div', { class: 'pd-info' }, infoTitle, infoLines);
   root.append(h('div', { class: 'pd' }, h('div', { class: 'wr-top' }, headerEl, timerEl, scoreEl), feelEl, infoEl));
 
-  const steer = new Steer(boxEl, {});
+  const steer = new Steer();
+  const gate = createTiltGate(feelEl);
   const feeling = () => !!view?.state && view.phase === 'aim' && view.hasBoard && !view.locked;
 
   const showGuess = () => (numberEl.textContent = String(guess));
@@ -58,7 +57,6 @@ export function createBallCount(root: HTMLElement, send: (input: unknown) => voi
     if (!feeling()) return;
     send({ type: 'fire', guess } satisfies CountInput);
   });
-  permissionBtn.addEventListener('click', () => void requestMotionPermission().then(render));
 
   /** The sound, started (or woken: browsers hold it back until a tap). */
   function sound() {
@@ -153,8 +151,8 @@ export function createBallCount(root: HTMLElement, send: (input: unknown) => voi
     const on = feeling();
     feelEl.hidden = !on;
     infoEl.hidden = on;
-    permissionBtn.hidden = !needsMotionPermission();
-    hintEl.textContent = sensorsLive() ? 'Tilt your phone about, then feel and hear the balls knock. How many are there?' : 'Drag about on the box and listen to the balls knock. How many are there?';
+    gate.check();
+    hintEl.textContent = 'Tilt your phone about, then feel and hear the balls knock. How many are there?';
     showGuess();
     let title = '';
     const lines: string[] = [];
@@ -177,6 +175,7 @@ export function createBallCount(root: HTMLElement, send: (input: unknown) => voi
 
   function clock() {
     if (!view) return;
+    gate.check();
     const secs = Math.max(0, Math.ceil((phaseEndsAt - performance.now()) / 1000));
     timerEl.textContent = view.phase === 'aim' ? `${secs}s` : '';
     timerEl.classList.toggle('low', view.phase === 'aim' && secs <= 5);

@@ -2,9 +2,11 @@ import Phaser from 'phaser';
 import { DANGER, FLOOR_DARK, GOLD, GOOD, INK, SKY, block } from '../art';
 import { burst } from '../fx';
 import type { BoardView } from '../../../shared/boards';
-import { LANE_PITCHES, LANES, LEAD_MS, TEMPOS, chartFor, type Hit, type Note, type NoteRound, type NoteState } from '../../../shared/games/noteRush';
+import { LANE_PITCHES, LANES, LEAD_MS, START_MS, TEMPOS, chartFor, type Hit, type Note, type NoteRound, type NoteState } from '../../../shared/games/noteRush';
 import { serverNow } from '../../clock';
 import { BoardsScene, type BoardSlot } from '../boardsScene';
+import { lag, soundOut, tone } from '../sound/engine';
+import { playToClock, tuneFor, type Style } from '../sound/music';
 
 type Slot = BoardSlot<NoteState, NoteState>;
 
@@ -14,7 +16,9 @@ const LINE_Y = 450;
 const LANE_COLORS = [DANGER, GOLD, GOOD, SKY];
 const HIT_COLORS: Record<Hit, number> = { perfect: GOLD, good: GOOD, ok: 0x9a93b8, miss: DANGER, stray: DANGER };
 /** Notes are scheduled to play this far ahead. */
-const SCHEDULE_AHEAD_MS = 1_500;
+const SCHEDULE_AHEAD_MS = 400;
+/** The band each round. */
+const STYLES: Style[] = ['bounce', 'sport', 'dance', 'arcade'];
 
 /** The TV during Note Rush: everyone's lanes side by side (see ../boardsScene), the same notes falling on each, and the tune playing. */
 export class NoteRushScene extends BoardsScene<NoteState, NoteRound> {
@@ -26,7 +30,7 @@ export class NoteRushScene extends BoardsScene<NoteState, NoteRound> {
   private chart: Note[] = [];
   private chartKey = '';
   private judgedAt = new Map<string, number>();
-  private audio: AudioContext | null = null;
+  private band: { epoch: number; stop: () => void } | null = null;
   /** Notes (by index) already handed to the audio clock. */
   private scheduled = new Set<number>();
 
@@ -40,10 +44,7 @@ export class NoteRushScene extends BoardsScene<NoteState, NoteRound> {
 
   /** The tune stops when the game does. */
   protected setup() {
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
-      void this.audio?.close();
-      this.audio = null;
-    });
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.playBand(null));
   }
 
   protected onSnapshot(slot: Slot, prev: NoteState, next: NoteState) {
@@ -63,47 +64,33 @@ export class NoteRushScene extends BoardsScene<NoteState, NoteRound> {
     g.fillStyle(0xffffff, 0.85).fillRect(0, LINE_Y - 2, BOARD_W, 4);
   }
 
-  /** Plays the tune: each note a soft pluck at its lane's pitch, handed to the audio clock a little ahead. */
-  private playMusic(round: NoteRound, t: number) {
-    try {
-      this.audio ??= new AudioContext();
-      if (this.audio.state === 'suspended') void this.audio.resume();
-    } catch {
-      return;
-    }
-    const a = this.audio;
+  /** The band behind the notes, in step with them: they fall on eighths counted from START_MS. */
+  private playBand(round: NoteRound | null) {
+    if ((round?.epoch ?? null) === (this.band?.epoch ?? null)) return;
+    this.band?.stop();
+    this.band = null;
+    if (!round) return;
+    const bpm = TEMPOS[Math.min(round.round, TEMPOS.length - 1)];
+    const beat = 60_000 / bpm;
+    // The chart calls every other eighth the beat; bring the band in on the last of those before the notes.
+    const eighths = Math.round(START_MS / (beat / 2));
+    const first = round.epoch + START_MS + (eighths % 2 ? beat / 2 : 0) - beat;
+    const tune = tuneFor('note-rush', STYLES[round.round % STYLES.length], { bpm, key: 3, minor: false });
+    this.band = { epoch: round.epoch, ...playToClock(tune, () => (serverNow() + lag() * 1000 - first) / beat, (b) => ({ lead: false, comp: b >= 8, bass: b >= 4 })) };
+  }
+
+  /** Plays the notes: each a pluck at its lane's pitch, handed to the audio clock a little ahead. */
+  private playNotes(t: number) {
+    const to = soundOut('music');
+    if (!to) return;
     this.chart.forEach((n, i) => {
       if (this.scheduled.has(i) || n.at < t - 50 || n.at > t + SCHEDULE_AHEAD_MS) return;
       this.scheduled.add(i);
-      const when = a.currentTime + Math.max(0, (n.at - t) / 1000);
-      const osc = a.createOscillator();
-      const gain = a.createGain();
-      osc.type = 'triangle';
-      osc.frequency.value = LANE_PITCHES[n.lane][n.high ? 1 : 0];
-      gain.gain.setValueAtTime(0.0001, when);
-      gain.gain.exponentialRampToValueAtTime(0.25, when + 0.01);
-      gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.35);
-      osc.connect(gain).connect(a.destination);
-      osc.start(when);
-      osc.stop(when + 0.4);
+      const when = to.ctx.currentTime + Math.max(0, (n.at - t) / 1000 - lag());
+      const f = LANE_PITCHES[n.lane][n.high ? 1 : 0];
+      tone(to.ctx, to.out, when, { f, ms: 380, type: 'triangle', v: 0.34, attack: 6 });
+      tone(to.ctx, to.out, when, { f: f * 2, ms: 160, v: 0.1 });
     });
-    // A soft kick on each beat.
-    const beat = 60_000 / TEMPOS[Math.min(round.round, TEMPOS.length - 1)];
-    const next = Math.ceil(t / beat) * beat;
-    const key = -Math.round(next);
-    if (next - t < 300 && !this.scheduled.has(key)) {
-      this.scheduled.add(key);
-      const when = a.currentTime + (next - t) / 1000;
-      const osc = a.createOscillator();
-      const gain = a.createGain();
-      osc.frequency.setValueAtTime(120, when);
-      osc.frequency.exponentialRampToValueAtTime(40, when + 0.12);
-      gain.gain.setValueAtTime(0.3, when);
-      gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.15);
-      osc.connect(gain).connect(a.destination);
-      osc.start(when);
-      osc.stop(when + 0.16);
-    }
   }
 
   protected drawBoard(slot: Slot, g: Phaser.GameObjects.Graphics) {
@@ -117,7 +104,10 @@ export class NoteRushScene extends BoardsScene<NoteState, NoteRound> {
     }
     const t = serverNow() - round.epoch;
     // The music plays once, with the first board.
-    if (v.phase === 'play' && slot === this.slots[0]) this.playMusic(round, t);
+    if (slot === this.slots[0]) {
+      this.playBand(v.phase === 'play' ? round : null);
+      if (v.phase === 'play') this.playNotes(t);
+    }
     const s = slot.curr!.snap;
     const hit = new Set(s.hit);
     const w = BOARD_W / LANES;

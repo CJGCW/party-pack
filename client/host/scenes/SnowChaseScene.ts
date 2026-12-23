@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DANGER, GOLD, INK, SKY, WOOD, ball, shade, softShadow } from '../art';
+import { DANGER, GOLD, INK, SKY, WOOD, ball, softShadow } from '../art';
 import type { BoardView, BoardsHostView } from '../../../shared/boards';
 import {
   GATE_WIDTH,
@@ -13,11 +13,16 @@ import {
   treesInRow,
   type SnowBoardState,
 } from '../../../shared/games/snowChase';
+import { Cast, crewFor, type CrewMember } from '../crew';
 import { BoardsScene, type BoardSlot } from '../boardsScene';
 import { hex } from '../theme';
 
 type Slot = BoardSlot<SnowBoardState, SnowBoardState>;
 
+const TALL = 92;
+/** The beast: a Wumble as big as a barn, white with snow. */
+const BEAST_TALL = 270;
+const BEAST: CrewMember = { kind: 'w', traits: [0, 4, 0, 0] };
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /**
@@ -31,6 +36,7 @@ export class SnowChaseScene extends BoardsScene<SnowBoardState> {
   protected readonly boardW = VIEW_W;
   protected readonly boardH = VIEW_H;
   protected endedBanner = 'CAUGHT!';
+  private casts = new Map<string, Cast>();
   private seed = 0;
 
   constructor() {
@@ -52,7 +58,8 @@ export class SnowChaseScene extends BoardsScene<SnowBoardState> {
 
 
   /** Snow. */
-  protected drawStatic(_slot: Slot, g: Phaser.GameObjects.Graphics) {
+  protected drawStatic(slot: Slot, g: Phaser.GameObjects.Graphics) {
+    this.casts.set(slot.playerId, new Cast(this, slot.container, BEAST_TALL * slot.scale));
     g.fillGradientStyle(0x7f78cc, 0x7f78cc, 0x5a52a8, 0x5a52a8, 1).fillRect(0, 0, VIEW_W, VIEW_H);
   }
 
@@ -90,45 +97,54 @@ export class SnowChaseScene extends BoardsScene<SnowBoardState> {
       }
     }
 
-    // The skier: skis pointing the way they're going, a body in their colour (lying down after a crash).
-    const color = hex(slot.board.color);
+    // The skier, on skis pointing the way they're going (flat on their back after a crash).
+    const cast = this.casts.get(slot.playerId)!;
+    cast.begin();
+    const who = crewFor(this.slots.indexOf(slot), hex(slot.board.color));
     const sy = SKIER_SCREEN_Y;
+    const chased = curr.beastBehind !== null && slot.board.endedAtMs === null;
+    const by = chased ? sy - lerp(prev.beastBehind ?? curr.beastBehind!, curr.beastBehind!, t) : -1e9;
+    if (by > -100) this.beast(cast, x, by, time);
     if (curr.crashed) {
-      g.fillStyle(color, 1).fillEllipse(x, sy, SKIER_R * 3, SKIER_R * 1.4);
-      g.fillStyle(INK, 1).fillCircle(x + SKIER_R * 1.4, sy - 4, SKIER_R * 0.6);
+      cast.put('me', who, x, sy, TALL, { middle: true, lean: 1.45 });
+      for (let k = 0; k < 3; k++) {
+        const a = time / 200 + (k * Math.PI * 2) / 3;
+        ball(cast.front, x + 40 + Math.cos(a) * 34, sy + Math.sin(a) * 12, 7, GOLD);
+      }
     } else {
       const h = lerp(prev.heading, curr.heading, t);
-      const dx = Math.sin(h) * 34;
-      const dy = Math.cos(h) * 34;
-      softShadow(g, x + 4, sy + SKIER_R, SKIER_R * 2.4, SKIER_R * 0.9, 0.2);
-      g.lineStyle(7, INK, 1);
-      for (const side of [-9, 9]) g.lineBetween(x + side - dx, sy - dy + 10, x + side + dx, sy + dy + 10);
-      ball(g, x, sy, SKIER_R, color);
-      ball(g, x, sy - SKIER_R * 0.9, SKIER_R * 0.5, GOLD);
+      const dx = Math.sin(h) * 40;
+      const dy = Math.cos(h) * 40;
+      softShadow(g, x + 4, sy + SKIER_R + 8, SKIER_R * 3, SKIER_R, 0.2);
+      for (const [width, color] of [[14, INK], [8, hex(slot.board.color)]]) {
+        g.lineStyle(width, color, 1);
+        for (const side of [-12, 12]) g.lineBetween(x + side - dx, sy - dy + 14, x + side + dx, sy + dy + 14);
+      }
+      cast.put('me', who, x, sy + 24, TALL, { lean: -h * 0.3 });
     }
+    cast.end();
 
     // The beast, closing in from behind (a warning at the top while it's still out of sight).
-    if (curr.beastBehind !== null && slot.board.endedAtMs === null) {
-      const by = sy - lerp(prev.beastBehind ?? curr.beastBehind, curr.beastBehind, t);
-      if (by > -60) this.beast(g, x, by, time);
-      else {
-        const warn = Math.min(1, 1 - (curr.beastBehind - SKIER_SCREEN_Y) / 600);
+    if (chased && by <= -100) {
+
+        const warn = Math.min(1, 1 - (curr.beastBehind! - SKIER_SCREEN_Y) / 600);
         g.fillStyle(DANGER, 0.25 + 0.5 * Math.max(0, warn) * (0.5 + 0.5 * Math.sin(time / 90))).fillRect(0, 0, VIEW_W, 18);
-      }
     }
   }
 
-  /** The snow beast: a big shaggy white shape with angry eyes and teeth, bobbing as it runs. */
-  private beast(g: Phaser.GameObjects.Graphics, x: number, y: number, time: number) {
-    const bob = Math.sin(time / 80) * 6;
-    g.fillStyle(0x000000, 0.12).fillEllipse(x + 10, y + 70, 150, 30);
-    g.fillStyle(INK, 1).fillEllipse(x, y + bob, 138, 158);
-    g.fillStyle(shade(0xdfe9f7, -0.06), 1).fillEllipse(x, y + bob, 130, 150);
-    for (let k = 0; k < 8; k++) g.fillCircle(x - 60 + k * 17, y + 60 + bob + (k % 2) * 8, 16);
-    g.fillStyle(0xffffff, 1).fillEllipse(x, y - 20 + bob, 100, 90);
-    g.fillStyle(DANGER, 1).fillCircle(x - 22, y - 30 + bob, 11).fillCircle(x + 22, y - 30 + bob, 11);
-    g.lineStyle(6, INK, 1).lineBetween(x - 36, y - 48 + bob, x - 10, y - 40 + bob).lineBetween(x + 36, y - 48 + bob, x + 10, y - 40 + bob);
-    g.fillStyle(INK, 1).fillEllipse(x, y + 8 + bob, 56, 26);
-    g.fillStyle(0xffffff, 1).fillTriangle(x - 20, y - 2 + bob, x - 10, y - 2 + bob, x - 15, y + 10 + bob).fillTriangle(x + 10, y - 2 + bob, x + 20, y - 2 + bob, x + 15, y + 10 + bob);
+  /** The snow beast: an enormous snowy Wumble, cross, waddling after you and kicking up snow. */
+  private beast(cast: Cast, x: number, y: number, time: number) {
+    const step = Math.sin(time / 110);
+    const feet = y + 90 - Math.abs(step) * 12;
+    const lean = step * 0.09;
+    cast.put('beast', BEAST, x, feet, BEAST_TALL, { lean, look: 'snow' });
+    const g = cast.front;
+    for (let k = 0; k < 7; k++) g.fillStyle(0xffffff, 0.85).fillCircle(x - 96 + k * 32, y + 96 + Math.sin(time / 90 + k * 2) * 8, 20 + (k % 3) * 5);
+    // Eyebrows, leaning with it.
+    const at = (px: number, py: number) => ({ x: x + (px * Math.cos(lean) - py * Math.sin(lean)), y: feet + (px * Math.sin(lean) + py * Math.cos(lean)) });
+    for (const side of [-1, 1]) {
+      const [a, b] = [at(side * 52, -BEAST_TALL * 0.65), at(side * 10, -BEAST_TALL * 0.585)];
+      g.lineStyle(13, INK, 1).lineBetween(a.x, a.y, b.x, b.y);
+    }
   }
 }

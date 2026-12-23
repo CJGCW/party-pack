@@ -7,7 +7,6 @@ export function createGlideDrop(root: HTMLElement, send: (input: unknown) => voi
   return createSteerPad<GlideState>(root, send, {
     scoring: 'best',
     hint: 'Turn your phone anticlockwise to tip the nose up (slower, flatter), clockwise to dive. FOLD drops you; tap again to open. Land on the target!',
-    dragHint: 'Drag on the dial: left tips the nose up, right dives. FOLD drops you; tap again to open. Land on the target!',
     actions: [{ label: 'FOLD', input: { type: 'fold' } }],
     stats: (v) => {
       const s = v.state;

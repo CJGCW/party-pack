@@ -1,13 +1,11 @@
 import { MAX_AIM, type PegInput, type PegPlayerView } from '../../../shared/games/pegDrop';
 import { h } from '../dom';
 import type { Controller } from '../main';
-import { needsMotionPermission, requestMotionPermission, sensorsLive } from '../motion';
 import { Steer } from '../steer';
+import { createTiltGate } from '../tiltGate';
 
 /** Lying flat: degrees of left-right tilt per radian of aim. */
 const TILT_DEG_PER_RAD = 35;
-/** Without sensors: pixels of drag per radian of aim. */
-const DRAG_PX_PER_RAD = 160;
 /** Aim updates go to the TV at most this often, and only when they've moved this much. */
 const SEND_MS = 33;
 const SEND_RAD = 0.004;
@@ -16,7 +14,7 @@ const SEND_RAD = 0.004;
 /**
  * The shooter aims the launcher on the TV by turning their phone like a steering wheel
  * (measured from however they held it when the turn started), or by tilting it left and
- * right if it's lying flat, or by dragging without motion sensors; then taps Fire.
+ * right if it's lying flat; then taps Fire.
  * Everyone else sees whose turn it is and how their board's going.
  */
 export function createPegDrop(root: HTMLElement, send: (input: unknown) => void): Controller {
@@ -33,10 +31,9 @@ export function createPegDrop(root: HTMLElement, send: (input: unknown) => void)
   const arrow = h('div', { class: 'pd-arrow' });
   const dial = h('div', { class: 'pd-dial' }, h('div', { class: 'pd-launcher' }), arrow);
   const hintEl = h('div', { class: 'pd-hint' });
-  const permissionBtn = h('button', { class: 'secondary', type: 'button' }, 'Turn on tilt aiming') as HTMLButtonElement;
   const recentreBtn = h('button', { class: 'secondary', type: 'button' }, 'Recentre') as HTMLButtonElement;
   const fireBtn = h('button', { class: 'pd-fire', type: 'button' }, 'FIRE!') as HTMLButtonElement;
-  const aimEl = h('div', { class: 'pd-aim' }, dial, hintEl, permissionBtn, h('div', { class: 'pd-buttons' }, recentreBtn, fireBtn));
+  const aimEl = h('div', { class: 'pd-aim' }, dial, hintEl, h('div', { class: 'pd-buttons' }, recentreBtn, fireBtn));
   const infoTitle = h('div', { class: 'pd-info-title' });
   const infoLines = h('div', { class: 'pd-info-lines' });
   const infoEl = h('div', { class: 'pd-info' }, infoTitle, infoLines);
@@ -44,8 +41,9 @@ export function createPegDrop(root: HTMLElement, send: (input: unknown) => void)
 
   root.append(h('div', { class: 'pd' }, h('div', { class: 'wr-top' }, headerEl, timerEl, scoreEl), aimEl, infoEl, statsEl));
 
-  // The phone's turn (or tilt, lying flat), smoothed; without sensors, a drag on the dial.
-  const steer = new Steer(dial, { flatDegPerRad: TILT_DEG_PER_RAD, maxAngle: MAX_AIM, dragPxPerRad: DRAG_PX_PER_RAD });
+  // The phone's turn (or tilt, lying flat), smoothed.
+  const steer = new Steer({ flatDegPerRad: TILT_DEG_PER_RAD, maxAngle: MAX_AIM });
+  const gate = createTiltGate(aimEl);
 
   function startAiming() {
     aiming = true;
@@ -76,7 +74,6 @@ export function createPegDrop(root: HTMLElement, send: (input: unknown) => void)
     steer.recentre();
     angle = 0;
   });
-  permissionBtn.addEventListener('click', () => void requestMotionPermission().then(render));
   fireBtn.addEventListener('click', () => {
     if (!aiming) return;
     navigator.vibrate?.(30);
@@ -97,11 +94,8 @@ export function createPegDrop(root: HTMLElement, send: (input: unknown) => void)
     aimEl.hidden = !myTurn;
     infoEl.hidden = myTurn;
     fireBtn.disabled = !myTurn || !aiming;
-    permissionBtn.hidden = !needsMotionPermission();
-    recentreBtn.hidden = !sensorsLive();
-    hintEl.textContent = sensorsLive()
-      ? 'Turn your phone like a steering wheel to aim. (Lying flat? Tilt it left and right.)'
-      : 'Drag left and right on the dial to aim.';
+    gate.check();
+    hintEl.textContent = 'Turn your phone like a steering wheel to aim. (Lying flat? Tilt it left and right.)';
 
     statsEl.textContent =
       v.phase === 'boardEnd' || v.phase === 'gameEnd'
@@ -125,6 +119,7 @@ export function createPegDrop(root: HTMLElement, send: (input: unknown) => void)
 
   function tick() {
     if (!view) return;
+    gate.check();
     const secs = Math.max(0, Math.ceil((phaseEndsAt - performance.now()) / 1000));
     const timed = view.phase === 'aim' && view.isShooter;
     timerEl.textContent = timed ? `${secs}s` : '';

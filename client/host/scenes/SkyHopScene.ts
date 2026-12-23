@@ -1,8 +1,7 @@
 import Phaser from 'phaser';
-import { DANGER, FLOOR_B, GOLD, GOOD, INK, SKY, STONE, WOOD, block, shade, softShadow } from '../art';
+import { DANGER, FLOOR_B, GOLD, GOOD, INK, SKY, STONE, WOOD, block, shade } from '../art';
 import type { BoardView, BoardsHostView } from '../../../shared/boards';
 import {
-  HOPPER_R,
   HOPPER_SCREEN_Y,
   PLATFORM_H,
   VIEW_H,
@@ -12,11 +11,13 @@ import {
   type HopBoardState,
   type Platform,
 } from '../../../shared/games/skyHop';
+import { Cast, crewFor } from '../crew';
 import { BoardsScene, type BoardSlot } from '../boardsScene';
 import { hex } from '../theme';
 
 type Slot = BoardSlot<HopBoardState, HopBoardState>;
 
+const TALL = 96;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const PLATFORM_COLORS: Record<Platform['kind'], number> = {
   ground: STONE,
@@ -40,6 +41,7 @@ export class SkyHopScene extends BoardsScene<HopBoardState> {
   protected readonly boardW = VIEW_W;
   protected readonly boardH = VIEW_H;
   private platforms: Platform[] = [];
+  private casts = new Map<string, Cast>();
   private clock = { roundMs: 0, at: 0, playing: false };
 
   constructor() {
@@ -60,7 +62,9 @@ export class SkyHopScene extends BoardsScene<HopBoardState> {
     return { title: `${board.boardScore} m UP`, good: board.place === 1 };
   }
 
-  protected drawStatic() {}
+  protected drawStatic(slot: Slot) {
+    this.casts.set(slot.playerId, new Cast(this, slot.container, TALL * slot.scale));
+  }
 
   protected drawBoard(slot: Slot, g: Phaser.GameObjects.Graphics, t: number, time: number) {
     const prev = slot.prev!.snap;
@@ -104,20 +108,17 @@ export class SkyHopScene extends BoardsScene<HopBoardState> {
       }
     }
 
-    // The hopper (and its twin over the other side, while it's going off one).
-    const color = hex(slot.board.color);
-    const sy = screenY(y) - HOPPER_R;
-    const squash = Math.max(0.8, Math.min(1.2, 1 + curr.vy / 6000));
+    // The hopper (and its twin over the other side, while it's going off one), stretching as it flies and tumbling if it falls.
+    const cast = this.casts.get(slot.playerId)!;
+    cast.begin();
+    const who = crewFor(this.slots.indexOf(slot), hex(slot.board.color));
+    const feet = screenY(y);
     for (const dx of [0, VIEW_W, -VIEW_W]) {
       const hx = x + dx;
-      if (hx < -HOPPER_R * 2 || hx > VIEW_W + HOPPER_R * 2) continue;
-      const body = curr.falling && Math.floor(time / 120) % 2 ? DANGER : color;
-      softShadow(g, hx, sy + HOPPER_R * 1.1, HOPPER_R * 1.6, HOPPER_R * 0.4, 0.2);
-      g.fillStyle(INK, 1).fillEllipse(hx, sy, (HOPPER_R + 4) * 2 / squash, (HOPPER_R + 4) * 2 * squash);
-      g.fillStyle(shade(body, -0.3), 1).fillEllipse(hx, sy, (HOPPER_R * 2) / squash, HOPPER_R * 2 * squash);
-      g.fillStyle(body, 1).fillEllipse(hx - 1, sy - 3, (HOPPER_R * 1.7) / squash, HOPPER_R * 1.6 * squash);
-      g.fillStyle(0xffffff, 1).fillCircle(hx - 9, sy - 6, 8).fillCircle(hx + 9, sy - 6, 8);
-      g.fillStyle(INK, 1).fillCircle(hx - 8, sy - 5, 4).fillCircle(hx + 10, sy - 5, 4);
+      if (hx < -TALL || hx > VIEW_W + TALL) continue;
+      if (curr.falling) cast.put(`${dx}`, who, hx, feet - TALL / 2, TALL, { middle: true, lean: time / 160 });
+      else cast.put(`${dx}`, who, hx, feet + 4, TALL, { stretch: Math.max(0.82, Math.min(1.18, 1 + curr.vy / 6000)), lean: Phaser.Math.Clamp((curr.x - prev.x) / 160, -0.25, 0.25) });
     }
+    cast.end();
   }
 }

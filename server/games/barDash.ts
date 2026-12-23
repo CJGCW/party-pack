@@ -26,8 +26,9 @@ interface Mover {
   speed: number;
 }
 
-/** A customer: walking on, or served (sliding back to `slideTo`, then drinking until `drinkUntil`). */
+/** A customer (the `n`th): walking on, or served (sliding back to `slideTo`, then drinking until `drinkUntil`). */
 interface Customer extends Mover {
+  n: number;
   slideTo?: number;
   drinkUntil?: number;
 }
@@ -66,7 +67,7 @@ function lose(b: Bar) {
 export function stepBar(b: Bar, dt: number, ms: number): boolean {
   while (b.next < b.arrivals.length && b.arrivals[b.next].at <= ms) {
     const a = b.arrivals[b.next++];
-    b.customers.push({ bar: a.bar, x: BAR_START, speed: a.speed });
+    b.customers.push({ n: b.next, bar: a.bar, x: BAR_START, speed: a.speed });
   }
   for (const c of b.customers) {
     if (c.slideTo !== undefined) {
@@ -143,12 +144,12 @@ class BarDash extends BoardsGame<Bar, BarState, BarState> {
 
   protected hostState(b: Bar): BarState {
     const flat = (list: Mover[]) => list.flatMap((m) => [m.bar, Math.round(m.x)]);
-    return { bar: b.bar, lives: b.lives, served: b.served, customers: flat(b.customers), drinks: flat(b.drinks), glasses: flat(b.glasses), oops: b.oops };
+    return { bar: b.bar, lives: b.lives, served: b.served, customers: flat(b.customers), who: b.customers.map((c) => c.n), drinks: flat(b.drinks), glasses: flat(b.glasses), oops: b.oops };
   }
 
   protected playerState(b: Bar): BarState {
     // The phone doesn't need everything that's moving (it's on the TV): just which bars have a glass coming.
-    return { ...this.hostState(b), customers: [], drinks: [], glasses: [...new Set(b.glasses.map((g) => g.bar))].sort() };
+    return { ...this.hostState(b), customers: [], who: [], drinks: [], glasses: [...new Set(b.glasses.map((g) => g.bar))].sort() };
   }
 }
 

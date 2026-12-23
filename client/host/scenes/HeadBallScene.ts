@@ -1,13 +1,15 @@
 import Phaser from 'phaser';
-import { FLOOR_A, FLOOR_B, GOLD, INK, WOOD, ball, block, shade, softShadow } from '../art';
+import { FLOOR_A, FLOOR_B, GOLD, INK, WOOD, ball, shade } from '../art';
 import { burst, impact } from '../fx';
 import type { BoardView } from '../../../shared/boards';
 import { BALL_R, BOARD_H, BOARD_W, HEAD_R, HEAD_Y, throwAt, throwsFor, type HeadState, type Throw } from '../../../shared/games/headBall';
+import { Cast, crewFor, spot } from '../crew';
 import { BoardsScene, type BoardSlot } from '../boardsScene';
 import { hex } from '../theme';
 
 type Slot = BoardSlot<HeadState, HeadState>;
 
+const TALL = 158;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The TV during Head Ball: everyone's pitch side by side (see ../boardsScene), the same balls and boots flying at each. */
@@ -17,6 +19,7 @@ export class HeadBallScene extends BoardsScene<HeadState> {
   protected readonly scoring = 'best';
   protected readonly boardW = BOARD_W;
   protected readonly boardH = BOARD_H;
+  private casts = new Map<string, Cast>();
   private throws: Throw[] = [];
   private seed = -1;
   private bonkAt = new Map<string, number>();
@@ -40,7 +43,8 @@ export class HeadBallScene extends BoardsScene<HeadState> {
     }
   }
 
-  protected drawStatic(_slot: Slot, g: Phaser.GameObjects.Graphics) {
+  protected drawStatic(slot: Slot, g: Phaser.GameObjects.Graphics) {
+    this.casts.set(slot.playerId, new Cast(this, slot.container, TALL * slot.scale));
     g.fillGradientStyle(FLOOR_A, FLOOR_A, shade(FLOOR_B, 0.2), shade(FLOOR_B, 0.2), 1).fillRect(0, 0, BOARD_W, BOARD_H);
     g.fillStyle(0x2f7d4f, 1).fillRect(0, HEAD_Y + 80, BOARD_W, BOARD_H - HEAD_Y - 80);
     g.fillStyle(0x2c7549, 1);
@@ -82,20 +86,20 @@ export class HeadBallScene extends BoardsScene<HeadState> {
         g.fillStyle(INK, 1).fillCircle(p.x + 2, p.y + 2, BALL_R * 0.3);
       }
     }
-    // The player: a head on a body, bobbing up after a header, seeing stars when stunned.
+    // The player, jumping into a header, seeing stars when stunned.
     const x = lerp(prev.x, s.x, t);
     const bonk = Math.max(0, 1 - (performance.now() - (this.bonkAt.get(slot.playerId) ?? -1e9)) / 250);
-    const hy = HEAD_Y - bonk * 18;
-    const color = hex(slot.board.color);
-    softShadow(g, x, HEAD_Y + 100, 90, 20);
-    block(g, x - 34, hy + 30, 68, 70, color);
-    ball(g, x, hy, HEAD_R, 0xf2c9a0);
-    g.fillStyle(color, 1).fillEllipse(x, hy - HEAD_R * 0.6, HEAD_R * 1.7, HEAD_R * 0.8);
-    g.fillStyle(INK, 1).fillCircle(x - 12, hy + 4, 4).fillCircle(x + 12, hy + 4, 4);
+    const feet = HEAD_Y + 98;
+    const cast = this.casts.get(slot.playerId)!;
+    const front = cast.begin();
+    spot(g, x, feet, 86, hex(slot.board.color));
+    const run = Phaser.Math.Clamp((s.x - prev.x) / 60, -0.2, 0.2);
+    cast.put('me', crewFor(this.slots.indexOf(slot), hex(slot.board.color)), x, feet - bonk * 22, TALL, { lean: s.stunMs > 0 ? Math.sin(time / 130) * 0.16 : run, stretch: 1 + bonk * 0.12 });
+    cast.end();
     if (s.stunMs > 0) {
       for (let k = 0; k < 3; k++) {
         const a = time / 200 + (k * Math.PI * 2) / 3;
-        ball(g, x + Math.cos(a) * 46, hy - 40 + Math.sin(a) * 10, 6, GOLD);
+        ball(front, x + Math.cos(a) * 58, HEAD_Y - 50 + Math.sin(a) * 14, 8, GOLD);
       }
     }
   }

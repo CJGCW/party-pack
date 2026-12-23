@@ -72,6 +72,8 @@ import { MAZE_MUNCHER } from '../../shared/games/mazeMuncher';
 import { WALKER_RESCUE } from '../../shared/games/walkerRescue';
 import { CASTLE_SIEGE } from '../../shared/games/castleSiege';
 import { net, socket } from './net';
+import { startSound } from './sound/engine';
+import { hearRoom, hearView } from './sound/games';
 import { BlockbustersScene } from './scenes/BlockbustersScene';
 import { ClueCrewScene } from './scenes/ClueCrewScene';
 import { ConcentrationScene } from './scenes/ConcentrationScene';
@@ -376,6 +378,12 @@ net.sceneFor = (view) => (net.room?.gameId ? sceneForView(view, net.room.gameId)
 net.events.on('gameView', () => {
   if (game.isBooted && net.room) showSceneFor(net.room);
 });
+
+// The music and sounds, which listen to the same news as the scenes (see ./sound).
+startSound();
+if (net.room) hearRoom(net.room);
+net.events.on('room', hearRoom);
+net.events.on('gameView', (view: unknown) => net.room?.gameId && hearView(net.room.gameId, view));
 
 // Esc on the host screen abandons the current game or session.
 window.addEventListener('keydown', (e) => {

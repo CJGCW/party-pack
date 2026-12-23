@@ -63,7 +63,7 @@ export function createMazeMuncher(root: HTMLElement, send: (input: unknown) => v
     const playing = isPlaying(v);
     pad.hidden = !playing;
     infoEl.hidden = playing;
-    if (s) statsEl.textContent = `${v.boardScore} · ${'♥'.repeat(s.lives)}${'♡'.repeat(Math.max(0, LIVES - s.lives))}${s.scaredMs ? ' · GHOSTS SCARED!' : ''}`;
+    if (s) statsEl.textContent = `${v.boardScore} · ${'♥'.repeat(s.lives)}${'♡'.repeat(Math.max(0, LIVES - s.lives))}${s.scaredMs ? ' · ROBOTS SCARED!' : ''}`;
     const info = boardsInfo(v, 'best', { ended: () => 'Out of lives!', score: (o) => `${o.boardScore} points` });
     infoTitle.textContent = info.title;
     infoLines.replaceChildren(...info.lines.map((l) => h('div', {}, l)));

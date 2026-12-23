@@ -1,7 +1,7 @@
 // Motion controls for games that steer or tilt (see ./motion): a steering angle (turn the phone
 // like a wheel; lying flat, tilt it left and right) or a tilt (the phone held flat like a tray).
-// Both are measured from however the phone was held when they started (or last recentred), and
-// both fall back to dragging a finger on an element when there are no motion sensors.
+// Both are measured from however the phone was held when they started (or last recentred). There's
+// no touch stand-in: a tilt game is played by tilting (see ./tiltGate for when that isn't working).
 //
 // The phone's turn comes from its fused orientation (the phone combines its gyroscope and
 // accelerometer), not the raw accelerometer: it's quicker, and a hand moving sideways doesn't
@@ -38,60 +38,29 @@ export interface SteerOptions {
   flatDegPerRad?: number;
   /** The steering never goes past this either way, in radians (default: no limit; it wraps round). */
   maxAngle?: number;
-  /** Without sensors: pixels of drag across per radian of steering (default 120), or for a full tilt (default 90). */
-  dragPxPerRad?: number;
-  dragPxFullTilt?: number;
 }
 
 export class Steer {
   private base: { wheel: number; beta: number; gamma: number } | null = null;
-  private drag: { x: number; y: number; from: number } | null = null;
-  private finger: { x: number; y: number } | null = null;
-  /** The drag fallback's steering, kept between drags. */
-  private dragAngle = 0;
   /** The steering as it was, unwrapped (so it can go round past half a turn without jumping), and filtered. */
   private lastRaw = 0;
   private unwrapped = 0;
+  /** The steering last read, kept if the sensors miss a beat. */
+  private lastAngle = 0;
   private readonly angleFilter = new OneEuro(1.2, 0.6);
   private readonly tiltX = new OneEuro(1.5, 1.5);
   private readonly tiltY = new OneEuro(1.5, 1.5);
   private readonly options: Required<Omit<SteerOptions, 'maxAngle'>> & { maxAngle: number };
 
-  /** `dragEl`: where a finger drags without motion sensors (null if the game handles that itself). */
-  constructor(dragEl: HTMLElement | null, options: SteerOptions = {}) {
+  constructor(options: SteerOptions = {}) {
     this.options = {
       wheelGain: options.wheelGain ?? 1,
       flatDegPerRad: options.flatDegPerRad ?? 20,
       maxAngle: options.maxAngle ?? Infinity,
-      dragPxPerRad: options.dragPxPerRad ?? 120,
-      dragPxFullTilt: options.dragPxFullTilt ?? 90,
     };
-    if (!dragEl) return;
-    dragEl.addEventListener('pointerdown', (e) => {
-      if (sensorsLive()) return;
-      e.preventDefault();
-      try {
-        dragEl.setPointerCapture(e.pointerId);
-      } catch {
-        // Fine without: the drag still ends on pointerup.
-      }
-      this.drag = { x: e.clientX, y: e.clientY, from: this.dragAngle };
-      this.finger = { x: e.clientX, y: e.clientY };
-    });
-    dragEl.addEventListener('pointermove', (e) => {
-      if (!this.drag) return;
-      this.finger = { x: e.clientX, y: e.clientY };
-      const max = this.options.maxAngle;
-      this.dragAngle = clamp(this.drag.from + (e.clientX - this.drag.x) / this.options.dragPxPerRad, -max, max);
-    });
-    const end = () => {
-      this.drag = this.finger = null;
-    };
-    dragEl.addEventListener('pointerup', end);
-    dragEl.addEventListener('pointercancel', end);
   }
 
-  /** Whether the phone's sensors are steering (else it's the finger). */
+  /** Whether the phone's sensors are reporting. */
   get sensors() {
     return sensorsLive();
   }
@@ -99,7 +68,7 @@ export class Steer {
   /** Makes the way the phone is held now the middle. */
   recentre() {
     this.base = null;
-    this.dragAngle = this.lastRaw = this.unwrapped = 0;
+    this.lastAngle = this.lastRaw = this.unwrapped = 0;
     this.angleFilter.reset();
     this.tiltX.reset();
     this.tiltY.reset();
@@ -120,11 +89,11 @@ export class Steer {
 
   /**
    * The steering angle in radians, clockwise positive: how far the phone's been turned (or, lying
-   * flat, tilted) from the middle. Without sensors: how far the finger's dragged across.
+   * flat, tilted) from the middle.
    */
   angle() {
     const base = this.baseline();
-    if (!base) return this.dragAngle;
+    if (!base) return this.lastAngle;
     const up = upVector();
     const { wheelGain, flatDegPerRad, maxAngle } = this.options;
     const flat = Math.hypot(up.x, up.y) < FLAT_SHARE;
@@ -133,20 +102,17 @@ export class Steer {
     this.unwrapped += Number.isFinite(maxAngle) ? raw - this.lastRaw : wrapRad(raw - this.lastRaw);
     this.lastRaw = raw;
     const smooth = this.angleFilter.filter(this.unwrapped);
-    return Number.isFinite(maxAngle) ? clamp(smooth, -maxAngle, maxAngle) : wrapRad(smooth);
+    this.lastAngle = Number.isFinite(maxAngle) ? clamp(smooth, -maxAngle, maxAngle) : wrapRad(smooth);
+    return this.lastAngle;
   }
 
   /**
    * The phone held flat like a tray: which way it's tipped, -1 to 1 each way (x right, y toward
-   * you, i.e. down the screen). Without sensors: the finger's drag from where it went down.
+   * you, i.e. down the screen). Level if the sensors aren't reporting.
    */
   tilt(): { x: number; y: number } {
     const base = this.baseline();
-    if (!base) {
-      if (!this.drag || !this.finger) return { x: 0, y: 0 };
-      const full = this.options.dragPxFullTilt;
-      return { x: clamp((this.finger.x - this.drag.x) / full, -1, 1), y: clamp((this.finger.y - this.drag.y) / full, -1, 1) };
-    }
+    if (!base) return { x: 0, y: 0 };
     const dB = wrapDeg(motion.beta! - base.beta) / TILT_RANGE;
     const dG = wrapDeg(motion.gamma! - base.gamma) / TILT_RANGE;
     // The phone's tilt in the screen's own directions, whichever way round it's held.

@@ -1,10 +1,11 @@
 import type { BoardsHostView, BoardsPlayerView } from '../boards';
+import type { Traits } from '../critters';
 import type { GameInfo } from '../protocol';
 
 export const WALKER_RESCUE: GameInfo = {
   id: 'walker-rescue',
   name: 'Walker Rescue',
-  description: 'Little walkers march out of a door and keep walking, whatever is ahead. Pick a skill on your phone (block, dig, build steps, float) and tap the level to put it there: a block turns walkers round, and the first walker to reach a dig, build or float takes it on. Get as many as you can to the exit. Same level for everyone; most saved wins.',
+  description: 'Little Wumbles and robots march out of a door and keep walking, whatever is ahead. Pick a skill on your phone (block, dig, build steps, float) and tap the level to put it there: a block turns walkers round, and the first walker to reach a dig, build or float takes it on. Get as many as you can to the exit. Same level for everyone; most saved wins.',
   minPlayers: 1,
   maxPlayers: 8,
   modes: [{ id: 'standard', name: 'Standard', description: 'Most walkers saved wins (quicker breaks ties).' }],
@@ -88,6 +89,11 @@ export function levelGrid(level: WalkerLevel): string[] {
   for (const [x, y, w, h, ch] of level.earth) for (let j = y; j < y + h && j < ROWS; j++) for (let i = x; i < x + w && i < COLS; i++) grid[j][i] = ch;
   return grid.map((row) => row.join(''));
 }
+
+/** What walker `id` looks like: a Wumble or a robot, all twelve different, the same on the TV and phones. */
+export const walkerArt = (id: number): { kind: 'w' | 'b'; traits: Traits } => ({ kind: id % 2 ? 'b' : 'w', traits: [id % 5, (id * 2 + 1) % 5, (id * 3) % 5, (id + 2) % 5] });
+/** How tall one's drawn (the same units as CELL). */
+export const WALKER_TALL = 31;
 
 export interface WalkerView {
   id: number;

@@ -4,7 +4,7 @@ import type { GameInfo } from '../protocol';
 export const ROCK_SOLID: GameInfo = {
   id: 'rock-solid',
   name: 'Rock Solid',
-  description: 'Rocks drop on your little blob. Hold the button to turn to stone and they bounce off, but being stone uses up energy, and you can only hold it so long. Get hit soft and you lose a heart. Three hearts each. Last one standing wins.',
+  description: 'Rocks drop on your head. Hold the button to turn to stone and they bounce off, but being stone uses up energy, and you can only hold it so long. Get hit soft and you lose a heart. Three hearts each. Last one standing wins.',
   minPlayers: 1,
   maxPlayers: 8,
   modes: [{ id: 'standard', name: 'Standard', description: 'Three hearts; last one standing wins.' }],

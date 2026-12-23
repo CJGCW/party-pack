@@ -4,7 +4,7 @@ import type { GameInfo } from '../protocol';
 export const MAZE_MUNCHER: GameInfo = {
   id: 'maze-muncher',
   name: 'Maze Muncher',
-  description: 'Two minutes in the maze: swipe to steer your muncher, eat every dot, and grab a power pellet to turn the tables on the ghosts. Every power pellet you eat sends an extra ghost into a rival’s maze! Three lives. Most points wins.',
+  description: 'Two minutes in the maze: swipe to steer your hungry Wumble, eat every dot, and grab a power pellet to turn the tables on the robots chasing you. Every power pellet you eat sends an extra robot into a rival’s maze! Three lives. Most points wins.',
   minPlayers: 1,
   maxPlayers: 8,
   modes: [{ id: 'standard', name: 'Standard', description: 'Most points in two minutes wins.' }],

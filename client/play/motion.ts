@@ -55,6 +55,7 @@ function countFlick(now: number) {
 export const elevation = () => Math.asin(Math.max(-1, Math.min(1, motion.up.y)));
 
 let permissionGranted = false;
+let permissionRefused = false;
 let lastShakeAt = 0;
 let lastShake = { x: 0, y: 0, z: 0 };
 
@@ -141,10 +142,14 @@ export async function requestMotionPermission(): Promise<void> {
   try {
     const results = await Promise.all(apis.map((api) => (api?.requestPermission ? api.requestPermission() : 'granted')));
     permissionGranted = results.every((r) => r === 'granted');
+    permissionRefused = !permissionGranted;
   } catch {
-    // Not from a tap, or refused: the touch fallback still works.
+    // Not from a tap: ask again at the next one.
   }
 }
+
+/** The player said no. An iPhone won't ask again until the page is opened afresh. */
+export const motionRefused = () => permissionRefused;
 
 /** The screen's rotation from the phone's natural (portrait) orientation: 0, 90, 180 or 270. */
 export function screenAngle(): number {

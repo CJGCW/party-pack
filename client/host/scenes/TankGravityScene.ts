@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { FIRE, FLOOR_DARK, GOLD, GOOD, INK, ball, block, glow, shade } from '../art';
 import { burst, impact } from '../fx';
-import { BLAST_R, HP, SPACE_H, SPACE_W, TANK_R, shellSpeed, pull, type GravityHostView } from '../../../shared/games/tankGravity';
+import { BLAST_R, HP, SPACE_H, SPACE_W, STEP, TANK_R, flyShell, launch, type GravityHostView } from '../../../shared/games/tankGravity';
 import { trackAt } from '../../../shared/volleys';
 import { GameHud } from '../hud';
 import { listen, net } from '../net';
@@ -11,8 +11,8 @@ import { COLORS, HEIGHT, WIDTH, addBackdrop, burstConfetti, hex, text } from '..
 /** The space fills this much of the screen, the list of players the rest. */
 const AREA = { x: 20, y: 130, w: WIDTH - 360, h: HEIGHT - 150 };
 const BLAST_MS = 500;
-/** While aiming, the guide shows the first this-many seconds of each shot. */
-const GUIDE_S = 0.35;
+/** While aiming, the guide shows the first this-many seconds of each shot: enough to see it bend, not where it lands. */
+const GUIDE_S = 0.75;
 
 /** The TV during Tank Yard's Gravity mode: the planets, everyone's tank aiming, then every shell flying at once. */
 export class TankGravityScene extends Phaser.Scene {
@@ -115,6 +115,13 @@ export class TankGravityScene extends Phaser.Scene {
     const g = this.g.clear();
     const rec = v.phase === 'fly' ? v.round.shot : null;
     const frame = rec ? ((now - this.flyStartedAt) / 1000) * rec.fps : 0;
+    // Rings sinking in to each planet: the pull, wider round a bigger one.
+    for (const p of v.round.planets) {
+      for (let i = 0; i < 3; i++) {
+        const k = 1 - ((time / 3200 + i / 3) % 1);
+        g.lineStyle(3, p.color, 0.34 * (1 - k) * Math.min(1, k * 5)).strokeCircle(p.x, p.y, p.r * (1 + k * 1.5));
+      }
+    }
     for (const b of v.boards) {
       const t = b.state;
       const color = hex(b.color);
@@ -124,18 +131,13 @@ export class TankGravityScene extends Phaser.Scene {
       g.lineStyle(5, alive ? 0xdddddd : 0x555555, 1).lineBetween(t.x, t.y, t.x + Math.cos(t.aim.angle) * (TANK_R + 12), t.y + Math.sin(t.aim.angle) * (TANK_R + 12));
       ball(g, t.x, t.y, TANK_R, alive ? color : 0x444444);
       if (v.phase === 'aim' && alive) {
-        // The first stretch of the shot, curving.
-        let [x, y] = [t.x + Math.cos(t.aim.angle) * (TANK_R + 6), t.y + Math.sin(t.aim.angle) * (TANK_R + 6)];
-        const speed = shellSpeed(t.aim.power);
-        let [vx, vy] = [Math.cos(t.aim.angle) * speed, Math.sin(t.aim.angle) * speed];
-        g.fillStyle(color, 0.8);
-        for (let s = 0; s < GUIDE_S; s += 1 / 60) {
-          const { ax, ay } = pull(v.round.planets, x, y);
-          vx += ax / 60;
-          vy += ay / 60;
-          x += vx / 60;
-          y += vy / 60;
-          if (Math.round(s * 60) % 3 === 0) g.fillCircle(x, y, 3 + 1.5 * Math.sin(time / 120 + s * 30));
+        // The first stretch of the shot, curving, fading out along its way.
+        const shell = launch(t, t.aim);
+        const steps = Math.round(GUIDE_S / STEP);
+        for (let i = 1; i <= steps; i++) {
+          flyShell(v.round.planets, shell, STEP);
+          if (v.round.planets.some((p) => Math.hypot(p.x - shell.x, p.y - shell.y) < p.r)) break;
+          if (i % 6 === 0) g.fillStyle(color, 1 - (0.8 * i) / steps).fillCircle(shell.x, shell.y, 4.5 + 1.2 * Math.sin(time / 120 - i * 0.12));
         }
       }
     }
@@ -143,6 +145,20 @@ export class TankGravityScene extends Phaser.Scene {
       for (const track of rec.tracks) {
         const at = trackAt(track, frame);
         if (typeof at !== 'object') continue;
+        const inX = Math.max(26, Math.min(SPACE_W - 26, at.x));
+        const inY = Math.max(26, Math.min(SPACE_H - 26, at.y));
+        if (Math.hypot(at.x - inX, at.y - inY) > 26) {
+          // Off the edge: an arrow says where, as gravity may yet bring it back.
+          const a = Math.atan2(at.y - inY, at.x - inX);
+          const tip = (turn: number, r: number) => [inX + Math.cos(a + turn) * r, inY + Math.sin(a + turn) * r] as const;
+          g.fillStyle(GOLD, 0.9).fillTriangle(...tip(0, 18), ...tip(2.4, 15), ...tip(-2.4, 15));
+          continue;
+        }
+        // A tail, back along where it's been.
+        for (let i = 1; i <= 9; i++) {
+          const was = trackAt(track, frame - i * 0.9);
+          if (typeof was === 'object') g.fillStyle(GOLD, 0.5 * (1 - i / 10)).fillCircle(was.x, was.y, 6 - i * 0.45);
+        }
         glow(g, at.x, at.y, 26, GOLD);
         ball(g, at.x, at.y, 5, 0xffffff);
       }

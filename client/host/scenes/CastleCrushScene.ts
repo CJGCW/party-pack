@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GOLD, GOOD, GRASS, GRASS_DARK, INK, STONE as ROCK, ball, block, duskSky, shade } from '../art';
+import { GOLD, GRASS, GRASS_DARK, INK, STONE as ROCK, ball, block, duskSky, shade } from '../art';
 import { burst, impact, popText } from '../fx';
 import type { VolleyBoardView } from '../../../shared/volleys';
 import { trackAt } from '../../../shared/volleys';
@@ -15,6 +15,7 @@ import {
   type CastleBoardState,
   type Piece,
 } from '../../../shared/games/castleCrush';
+import { Cast, crewFor } from '../crew';
 import { VolleyScene, type VolleySlot } from '../volleyScene';
 import { hex } from '../theme';
 
@@ -44,6 +45,8 @@ export class CastleCrushScene extends VolleyScene<CastleBoardState> {
   protected readonly boardW = BOARD_W;
   protected readonly boardH = BOARD_H;
 
+  private casts = new Map<string, Cast>();
+
   constructor() {
     super(CastleCrushScene.KEY);
   }
@@ -61,7 +64,8 @@ export class CastleCrushScene extends VolleyScene<CastleBoardState> {
   private guards = new Map<string, number>();
 
   /** Sky, hills far off, the ground and the hill in front of the castle. */
-  protected drawStatic(_slot: Slot, g: Phaser.GameObjects.Graphics) {
+  protected drawStatic(slot: Slot, g: Phaser.GameObjects.Graphics) {
+    this.casts.set(slot.playerId, new Cast(this, slot.container, 70 * slot.scale));
     duskSky(g, 0, 0, BOARD_W, BOARD_H);
     g.fillStyle(shade(GRASS_DARK, -0.25), 1).fillEllipse(BOARD_W * 0.3, GROUND_Y, BOARD_W * 0.7, 220).fillEllipse(BOARD_W * 0.85, GROUND_Y, BOARD_W * 0.6, 170);
     g.fillStyle(GRASS, 1).fillPoints(
@@ -81,13 +85,10 @@ export class CastleCrushScene extends VolleyScene<CastleBoardState> {
     ball(g, base.x + 26, base.y - 6, 8, 0x3a3358);
   }
 
-  private drawPiece(g: Phaser.GameObjects.Graphics, p: Piece, x: number, y: number, a: number) {
+  private drawPiece(g: Phaser.GameObjects.Graphics, cast: Cast, p: Piece, x: number, y: number, a: number) {
     if (p.kind === 'guard') {
-      // A little guard with a crown.
-      ball(g, x, y, p.hw, GOOD);
-      g.fillStyle(0xffffff, 1).fillCircle(x - 4, y - 1, 3.5).fillCircle(x + 4, y - 1, 3.5);
-      g.fillStyle(INK, 1).fillCircle(x - 3, y - 1, 1.6).fillCircle(x + 5, y - 1, 1.6);
-      g.fillStyle(GOLD, 1).fillTriangle(x - 9, y - p.hw + 2, x + 9, y - p.hw + 2, x, y - p.hw - 10);
+      // A guard: a Wumble or a robot, a different one in each spot.
+      cast.put(`g${p.id}`, crewFor(p.id, p.id * 0x2f6b1d), x, y + p.hw + 1, p.hw * 2.9);
       return;
     }
     const pts = corners(x, y, p.hw, p.hh, a);
@@ -104,13 +105,16 @@ export class CastleCrushScene extends VolleyScene<CastleBoardState> {
     const rec = view.phase === 'fly' ? s.shot : null;
     const frame = rec ? Math.min(rec.frames - 1, seconds * rec.fps) : 0;
     const tracks = new Map((rec?.tracks ?? []).map((t) => [t.id, t]));
+    const cast = this.casts.get(slot.playerId)!;
+    cast.begin();
     for (const p of s.pieces) {
       const track = tracks.get(p.id);
       const at = track ? trackAt(track, frame) : 'before';
       if (at === 'gone') continue;
-      if (at === 'before') this.drawPiece(g, p, p.x, p.y, p.a);
-      else this.drawPiece(g, p, at.x, at.y, at.a);
+      if (at === 'before') this.drawPiece(g, cast, p, p.x, p.y, p.a);
+      else this.drawPiece(g, cast, p, at.x, at.y, at.a);
     }
+    cast.end();
     // The stone (a thing the board didn't have before the shot).
     const ids = new Set(s.pieces.map((p) => p.id));
     for (const track of rec?.tracks ?? []) {

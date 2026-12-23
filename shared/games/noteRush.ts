@@ -19,6 +19,8 @@ export const ROUND_MS = 45_000;
 export const LANES = 4;
 /** Each round's tempo (beats a minute). */
 export const TEMPOS = [100, 112, 124, 136];
+/** The first note can be this far in. */
+export const START_MS = 1_500;
 /** A note shows this long before it reaches the line. */
 export const LEAD_MS = 1_600;
 /** Within these (ms) of a note is perfect, good, or just in. */
@@ -51,7 +53,7 @@ export function chartFor(seed: number, round: number): Note[] {
   const beat = 60_000 / TEMPOS[Math.min(round, TEMPOS.length - 1)];
   const notes: Note[] = [];
   let lane = 1;
-  for (let t = 1_500; t < ROUND_MS - 1_500; t += beat / 2) {
+  for (let t = START_MS; t < ROUND_MS - 1_500; t += beat / 2) {
     const k = t / ROUND_MS;
     const onBeat = Math.round(t / (beat / 2)) % 2 === 0;
     const chance = (onBeat ? 0.55 : 0.18) + 0.25 * k + 0.08 * round;

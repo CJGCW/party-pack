@@ -56,8 +56,8 @@ export abstract class VolleyGame<B, S, P, A, R = null> implements MiniGame {
 
   /** A new board for player number `index` this round, from the round's seed. */
   protected abstract newBoard(seed: number, index: number): B;
-  /** Where a player aims until they move it. */
-  protected abstract defaultAim(): A;
+  /** Where a board's player aims until they move it. */
+  protected abstract defaultAim(board: B): A;
   /** An aim from a phone's input (null if it's not one). */
   protected abstract readAim(input: unknown): A | null;
   /** Works out every board's shot (players who didn't fire shoot from where they were aiming). Returns how long the TV takes to play them back (ms). */
@@ -100,7 +100,10 @@ export abstract class VolleyGame<B, S, P, A, R = null> implements MiniGame {
     this.seed = Math.floor(Math.random() * 2 ** 31);
     this.beforeRound();
     this.entries = new Map(
-      this.ctx.players().map((p, i) => [p.id, { board: this.newBoard(this.seed, i), scoreBefore: 0, aim: this.defaultAim(), locked: false, place: null, points: 0 }]),
+      this.ctx.players().map((p, i) => {
+        const board = this.newBoard(this.seed, i);
+        return [p.id, { board, scoreBefore: 0, aim: this.defaultAim(board), locked: false, place: null, points: 0 }];
+      }),
     );
     this.startVolley(0);
   }
@@ -109,7 +112,7 @@ export abstract class VolleyGame<B, S, P, A, R = null> implements MiniGame {
     this.volleyIndex = index;
     for (const e of this.entries.values()) {
       this.beforeVolley(e.board);
-      if (this.options.freshAims) e.aim = this.defaultAim();
+      if (this.options.freshAims) e.aim = this.defaultAim(e.board);
       // Boards sitting this one out count as having fired.
       e.locked = !this.shoots(e.board);
     }

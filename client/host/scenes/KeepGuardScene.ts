@@ -1,16 +1,16 @@
 import Phaser from 'phaser';
 import type { ArenaEntry } from '../../../shared/arena';
 import {
-  ARENA_R,
   BALL_R,
   BRICK_RINGS,
   BRICKS_PER_RING,
-  CENTER,
   CORE_R,
   RUBBLE_R,
   SHIELD_HALF,
   SHIELD_R,
-  WORLD,
+  WALL,
+  WORLD_H,
+  WORLD_W,
   keepCenter,
   keepFacing,
   type GuardWorld,
@@ -31,13 +31,13 @@ function sector(g: Phaser.GameObjects.Graphics, x: number, y: number, inner: num
   g.fillPath();
 }
 
-/** The TV during Keep Guard: the round arena, everyone's keep, bricks and shield, and the balls. */
+/** The TV during Keep Guard: the walled arena, everyone's keep, bricks and shield, and the balls. */
 export class KeepGuardScene extends ArenaScene<GuardWorld> {
   static readonly KEY = 'keep-guard';
   protected readonly title = 'KEEP GUARD';
   protected readonly scoring = 'survival';
-  protected readonly worldW = WORLD;
-  protected readonly worldH = WORLD;
+  protected readonly worldW = WORLD_W;
+  protected readonly worldH = WORLD_H;
 
   constructor() {
     super(KeepGuardScene.KEY);
@@ -73,12 +73,17 @@ export class KeepGuardScene extends ArenaScene<GuardWorld> {
     });
   }
 
-  /** The arena floor, with faint rings. */
+  /** The arena floor in big tiles, a spot in the middle where balls come in, and the walls round it. */
   protected drawStatic(g: Phaser.GameObjects.Graphics) {
-    g.fillStyle(FLOOR_DARK, 1).fillRect(0, 0, WORLD, WORLD);
-    for (let r = ARENA_R, i = 0; r > 0; r -= 80, i++) g.fillStyle(i % 2 ? FLOOR_A : FLOOR_B, 1).fillCircle(CENTER, CENTER, r);
-    g.lineStyle(16, INK, 1).strokeCircle(CENTER, CENTER, ARENA_R);
-    g.lineStyle(8, 0x8b7cf6, 1).strokeCircle(CENTER, CENTER, ARENA_R);
+    const [w, h] = [WORLD_W - WALL * 2, WORLD_H - WALL * 2];
+    g.fillStyle(FLOOR_DARK, 1).fillRect(0, 0, WORLD_W, WORLD_H);
+    const [cols, rows] = [14, 9];
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) g.fillStyle((r + c) % 2 ? FLOOR_A : FLOOR_B, 1).fillRect(WALL + (c * w) / cols, WALL + (r * h) / rows, w / cols + 1, h / rows + 1);
+    g.lineStyle(4, 0x8b7cf6, 0.35).strokeCircle(WORLD_W / 2, WORLD_H / 2, 54).strokeCircle(WORLD_W / 2, WORLD_H / 2, 30);
+    // The walls: stone, with a bright inside edge the balls come off.
+    for (const [x, y, ww, hh] of [[0, 0, WORLD_W, WALL], [0, WORLD_H - WALL, WORLD_W, WALL], [0, 0, WALL, WORLD_H], [WORLD_W - WALL, 0, WALL, WORLD_H]]) g.fillStyle(shade(STONE, -0.25), 1).fillRect(x, y, ww, hh);
+    g.lineStyle(10, INK, 1).strokeRect(WALL, WALL, w, h);
+    g.lineStyle(5, 0x8b7cf6, 1).strokeRect(WALL, WALL, w, h);
   }
 
   protected drawWorld(g: Phaser.GameObjects.Graphics, prev: GuardWorld, curr: GuardWorld, t: number, time: number) {

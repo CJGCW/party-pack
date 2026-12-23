@@ -126,7 +126,7 @@ function markDown(l: Lane) {
 
 /** Bowls a ball and runs the lane until everything's stopped, recording it. Returns pins knocked. */
 export function bowl(l: Lane, aim: BowlAim): number {
-  const recorder = new Recorder(FPS, 0.6, 0.05);
+  const recorder = new Recorder(FPS, 0.3, 0.05);
   const before = l.pins.filter((p) => p.down).length;
   const x = Math.max(-LANE_HALF + BALL_R, Math.min(LANE_HALF - BALL_R, aim.x));
   const ball = l.world.createDynamicBody({ position: { x, y: RELEASE_Y }, linearDamping: 0.04, bullet: true });

@@ -64,7 +64,7 @@ describe('WoochaWare', () => {
       mock.timers.tick(1_600);
       if (seen[seen.length - 1].phase === 'stageEnd') until('pose');
     }
-    const cards = seen.filter((v, i) => v.phase === 'pose' && seen[i - 1]?.round !== v.round);
+    const cards = seen.filter((v, i) => v.phase === 'pose' && seen[i - 1]?.phase !== 'pose');
     const explained = cards.filter((v) => v.poseNew).map((v) => PLAYABLE.find((m) => m.id === v.microgameId)!.pose);
     assert.equal(new Set(explained).size, explained.length);
     assert.deepEqual(new Set(explained), new Set(cards.map((v) => PLAYABLE.find((m) => m.id === v.microgameId)!.pose)));

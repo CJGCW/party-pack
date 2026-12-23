@@ -11,7 +11,7 @@ describe('Bar Dash', () => {
   it('a served customer near the door is pushed out of it, and takes the glass with them', () => {
     const b = newBar(1);
     b.arrivals = [];
-    b.customers = [{ bar: 2, x: 150, speed: 0 }];
+    b.customers = [{ n: 1, bar: 2, x: 150, speed: 0 }];
     pour(b, 2, 0);
     for (let i = 0; i < 40; i++) stepBar(b, 0.05, i * 50);
     assert.equal(b.served, 1);
@@ -22,7 +22,7 @@ describe('Bar Dash', () => {
   it('one further in slides back, drinks, sends the empty back and comes on again', () => {
     const b = newBar(1);
     b.arrivals = [];
-    b.customers = [{ bar: 2, x: 400, speed: 50 }];
+    b.customers = [{ n: 1, bar: 2, x: 400, speed: 50 }];
     pour(b, 2, 0);
     let ms = 0;
     const until = (done: () => boolean) => {
@@ -51,7 +51,7 @@ describe('Bar Dash', () => {
     const b = newBar(1);
     b.arrivals = [];
     b.glasses = [{ bar: 3, x: BAR_END - 5, speed: 150 }];
-    b.customers = [{ bar: 1, x: BAR_END - 2, speed: 100 }];
+    b.customers = [{ n: 1, bar: 1, x: BAR_END - 2, speed: 100 }];
     stepBar(b, 0.1, 0);
     assert.equal(b.lives, LIVES - 2);
     pour(b, 0, 100);

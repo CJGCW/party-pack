@@ -141,7 +141,7 @@ export abstract class ArenaScene<S> extends Phaser.Scene {
     const rows = [...view.players].sort((a, b) =>
       result ? (a.place ?? 99) - (b.place ?? 99) : (a.endedAtMs === null ? 0 : 1) - (b.endedAtMs === null ? 0 : 1) || b.score - a.score,
     );
-    const key = JSON.stringify([view.phase, rows.map((p) => [p.playerId, p.endedAtMs, p.score, p.points])]);
+    const key = JSON.stringify([view.phase, rows.map((p) => [p.playerId, p.endedAtMs, p.score, p.points, this.statusText(p)])]);
     if (key === this.listKey) return;
     this.listKey = key;
     this.listLayer.removeAll(true);

@@ -1,15 +1,14 @@
 import { MOVE_MS, TRACE_HZ, type CopyInput, type CopyView } from '../../../shared/games/copyCat';
 import { h } from '../dom';
 import type { Controller } from '../main';
-import { needsMotionPermission, requestMotionPermission, sensorsLive } from '../motion';
 import { Steer } from '../steer';
+import { createTiltGate } from '../tiltGate';
 
 /** Recording starts after a short count-in. */
 const COUNT_IN_MS = 1_500;
 
 /**
- * The leader records a move (tilting the phone about, or a finger on the pad without motion
- * sensors); once everyone's watched it on the TV, the others record their copy the same way.
+ * The leader records a move (tilting the phone about); once everyone's watched it on the TV, the others record their copy the same way.
  */
 export function createCopyCat(root: HTMLElement, send: (input: unknown) => void): Controller {
   let view: CopyView | null = null;
@@ -25,15 +24,14 @@ export function createCopyCat(root: HTMLElement, send: (input: unknown) => void)
   const padLabel = h('div', { class: 'cf-pad-label' });
   const pad = h('div', { class: 'cf-pad cc2-pad' }, padLabel);
   const recordBtn = h('button', { type: 'button' }, 'Record') as HTMLButtonElement;
-  const permissionBtn = h('button', { class: 'secondary', type: 'button' }, 'Turn on motion') as HTMLButtonElement;
-  const recordEl = h('div', { class: 'pd-aim' }, pad, recordBtn, permissionBtn);
+  const recordEl = h('div', { class: 'pd-aim' }, pad, recordBtn);
   const infoTitle = h('div', { class: 'pd-info-title' });
   const infoLines = h('div', { class: 'pd-info-lines' });
   const infoEl = h('div', { class: 'pd-info' }, infoTitle, infoLines);
   root.append(h('div', { class: 'pd' }, h('div', { class: 'wr-top' }, headerEl, timerEl, scoreEl), msgEl, recordEl, infoEl));
 
-  // Without sensors, a finger on the pad is the move (a full move is about this far from the middle).
-  const steer = new Steer(pad, { dragPxFullTilt: 120 });
+  const steer = new Steer();
+  const gate = createTiltGate(recordEl);
 
   /** It's my go (to lead, or to copy), and I haven't sent it yet. */
   const myGo = () => {
@@ -75,7 +73,6 @@ export function createCopyCat(root: HTMLElement, send: (input: unknown) => void)
   }
 
   recordBtn.addEventListener('click', startRecording);
-  permissionBtn.addEventListener('click', () => void requestMotionPermission().then(render));
 
   function render() {
     if (!view) return;
@@ -88,8 +85,8 @@ export function createCopyCat(root: HTMLElement, send: (input: unknown) => void)
     recordEl.hidden = !go;
     infoEl.hidden = go;
     recordBtn.hidden = !!recording || !!counting;
-    permissionBtn.hidden = !needsMotionPermission();
-    if (!recording && !counting) padLabel.textContent = sensorsLive() ? 'TAP RECORD, THEN MOVE YOUR PHONE' : 'TAP RECORD, THEN DRAG HERE';
+    gate.check();
+    if (!recording && !counting) padLabel.textContent = 'TAP RECORD, THEN MOVE YOUR PHONE';
     msgEl.textContent = go ? (v.phase === 'lead' ? 'Your move! Make it tricky, but not impossible.' : `Copy ${leaderName}'s move!`) : '';
     let title = '';
     const lines: string[] = [];
@@ -112,6 +109,7 @@ export function createCopyCat(root: HTMLElement, send: (input: unknown) => void)
 
   function clock() {
     if (!view) return;
+    gate.check();
     const secs = Math.max(0, Math.ceil((phaseEndsAt - performance.now()) / 1000));
     timerEl.textContent = view.phase === 'lead' || view.phase === 'copy' ? `${secs}s` : '';
   }

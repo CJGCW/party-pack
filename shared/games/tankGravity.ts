@@ -12,12 +12,17 @@ export const SPACE_W = 1600;
 export const SPACE_H = 900;
 export const TANK_R = 22;
 export const HP = 100;
-/** Gravity's pull: a planet of radius r pulls G·r²/d² (with a little softening). */
-export const G = 260;
+/**
+ * Gravity's pull: a planet of radius r pulls G·r²/d² (with a little softening). Strong enough that a
+ * gentle shot falls back, a middling one swings right round the planet, and only a hard one gets
+ * away. (A shot gets away for good above √(2·G·r): about 620 from a planet of 80. Keep that well
+ * inside the speeds below, or gravity stops mattering.)
+ */
+export const G = 2_400;
 /** Power 0 to 1 gives a speed between these. */
-export const MIN_SPEED = 220;
-export const MAX_SPEED = 720;
-/** A shell flies at most this long. */
+export const MIN_SPEED = 240;
+export const MAX_SPEED = 760;
+/** A shell flies at most this long, then goes off where it is. */
 export const FLIGHT_S = 7;
 /** A blast: its radius, and the damage at its middle (less further out); a direct hit adds more. */
 export const BLAST_R = 70;
@@ -80,6 +85,25 @@ export function pull(planets: Planet[], x: number, y: number) {
     ay += (a * dy) / d;
   }
   return { ax, ay };
+}
+
+/** Moves a shell on by `dt` seconds. The server's shots and the TV's aiming guide both fly by this, so the guide's true. */
+export function flyShell(planets: Planet[], s: { x: number; y: number; vx: number; vy: number }, dt: number) {
+  const { ax, ay } = pull(planets, s.x, s.y);
+  s.vx += ax * dt;
+  s.vy += ay * dt;
+  s.x += s.vx * dt;
+  s.y += s.vy * dt;
+}
+
+/** How big a step shells fly in (seconds). */
+export const STEP = 1 / 120;
+
+/** A shell just leaving a tank's barrel. */
+export function launch(tank: { x: number; y: number }, aim: GravityAim) {
+  const v = shellSpeed(aim.power);
+  const [c, s] = [Math.cos(aim.angle), Math.sin(aim.angle)];
+  return { x: tank.x + c * (TANK_R + 6), y: tank.y + s * (TANK_R + 6), vx: c * v, vy: s * v };
 }
 
 export const shellSpeed = (power: number) => MIN_SPEED + Math.max(0, Math.min(1, power)) * (MAX_SPEED - MIN_SPEED);

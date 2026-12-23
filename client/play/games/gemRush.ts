@@ -10,7 +10,7 @@ const WIGGLE_MS = 220;
 const SWIPE = 0.35;
 
 /**
- * Your gems: swipe across from one to a neighbour to swap them (swiping only; a tap does nothing). The
+ * Your gems: swipe across from one to a neighbour to swap them, or tap one and then the neighbour. The
  * server checks the move and sends back each step (clear, fall, refill), which plays through.
  */
 export function createGemRush(root: HTMLElement, send: (input: unknown) => void): Controller {
@@ -21,6 +21,8 @@ export function createGemRush(root: HTMLElement, send: (input: unknown) => void)
   /** What's on screen: the grid, and cells flashing (cleared) or swapped (wiggling). */
   let shown = '';
   let flashing: number[] = [];
+  /** Tapped, waiting for a neighbour to swap it with (-1 for none). */
+  let picked = -1;
   let touch: { cell: number; x: number; y: number } | null = null;
   let timers: ReturnType<typeof setTimeout>[] = [];
 
@@ -43,10 +45,12 @@ export function createGemRush(root: HTMLElement, send: (input: unknown) => void)
     const row = Math.floor((e.clientY - r.top) / cell);
     return col < 0 || col >= SIZE || row < 0 || row >= SIZE ? -1 : row * SIZE + col;
   };
+  const nextTo = (a: number, b: number) => Math.abs((a % SIZE) - (b % SIZE)) + Math.abs(Math.floor(a / SIZE) - Math.floor(b / SIZE)) === 1;
   const canPlay = () => !!view?.state && view.phase === 'play' && isPlaying(view);
 
   function trySwap(a: number, b: number) {
     touch = null;
+    picked = -1;
     navigator.vibrate?.(8);
     send({ type: 'swap', a, b } satisfies GemInput);
     draw();
@@ -77,17 +81,27 @@ export function createGemRush(root: HTMLElement, send: (input: unknown) => void)
     if (to >= 0 && to < SIZE * SIZE) trySwap(from, to);
     else draw();
   });
-  // Lifted before it was a swipe: nothing happens.
-  const endTouch = () => {
+  /** Lifted before it was a swipe: a tap. It picks a gem, or swaps the one picked with a neighbour; tapping it again lets it go. */
+  canvas.addEventListener('pointerup', () => {
+    const c = touch?.cell ?? -1;
+    touch = null;
+    if (c < 0 || !canPlay()) return draw();
+    if (picked >= 0 && nextTo(picked, c)) return trySwap(picked, c);
+    // Stones can't be moved, so there's no picking one.
+    picked = picked === c || shown[c] === 'S' ? -1 : c;
+    if (picked >= 0) navigator.vibrate?.(5);
+    draw();
+  });
+  canvas.addEventListener('pointercancel', () => {
     touch = null;
     draw();
-  };
-  canvas.addEventListener('pointerup', endTouch);
-  canvas.addEventListener('pointercancel', endTouch);
+  });
 
   /** Plays a new move through: the swap, then each clear flashing and the board after it. */
   function play(v: GemPlayerView) {
     const s = v.state!;
+    // The gems are about to move, so what was picked might not be there.
+    picked = -1;
     for (const t of timers) clearTimeout(t);
     timers = [];
     flashing = [];
@@ -139,7 +153,12 @@ export function createGemRush(root: HTMLElement, send: (input: unknown) => void)
         ctx.fillRect(x - cell / 2, y - cell / 2, cell, cell);
       }
       const stone = ch === 'S';
-      const r = cell * 0.4 * (flash.has(c) ? 1.2 : 1);
+      const chosen = c === picked && !flash.has(c);
+      if (chosen) {
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(x - cell / 2, y - cell / 2, cell, cell);
+      }
+      const r = cell * 0.4 * (flash.has(c) ? 1.2 : chosen ? 1.08 : 1);
       ctx.beginPath();
       gemOutline(stone ? 99 : Number(ch)).forEach(([px, py], i) => (i ? ctx.lineTo(x + px * r, y + py * r) : ctx.moveTo(x + px * r, y + py * r)));
       ctx.closePath();
@@ -148,6 +167,11 @@ export function createGemRush(root: HTMLElement, send: (input: unknown) => void)
       ctx.lineWidth = 3;
       ctx.strokeStyle = '#140f2e';
       ctx.stroke();
+      if (chosen) {
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = '#ffffff';
+        ctx.strokeRect(x - cell / 2 + 2, y - cell / 2 + 2, cell - 4, cell - 4);
+      }
       if (!stone && !flash.has(c)) {
         ctx.fillStyle = 'rgba(255,255,255,0.4)';
         ctx.beginPath();
@@ -191,7 +215,7 @@ export function createGemRush(root: HTMLElement, send: (input: unknown) => void)
       if (s && (s.moveId !== moveId || !shown || next.seed !== view?.seed)) {
         moveId = s.moveId;
         if (next.seed === view?.seed) play(next);
-        else shown = s.grid;
+        else (shown = s.grid), (picked = -1);
       }
       view = next;
       phaseEndsAt = performance.now() + view.msLeft;

@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { DANGER, GOLD, INK, SEA, SKY, STONE, WOOD, ball, block, duskSky, shade } from '../art';
+import { DANGER, GOLD, INK, SEA, SKY, STONE, WOOD, block, duskSky, shade } from '../art';
 import { burst, popText } from '../fx';
 import type { BoardView } from '../../../shared/boards';
 import { BOARD_H, BOARD_PX, BOARD_W, LAUNCH, RINGS, WORLD_H, targetFor, type GlideState } from '../../../shared/games/glideDrop';
+import { Cast, crewFor } from '../crew';
 import { BoardsScene, type BoardSlot } from '../boardsScene';
 import { hex } from '../theme';
 
@@ -10,6 +11,7 @@ type Slot = BoardSlot<GlideState, GlideState>;
 
 const SEA_Y = 40 + WORLD_H * BOARD_PX;
 const at = (x: number, y: number) => ({ x: x * BOARD_PX, y: SEA_Y - y * BOARD_PX });
+const TALL = 30;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const RING_COLORS = [GOLD, DANGER, 0xffffff, SKY];
 
@@ -20,6 +22,8 @@ export class GlideDropScene extends BoardsScene<GlideState> {
   protected readonly scoring = 'best';
   protected readonly boardW = BOARD_W;
   protected readonly boardH = BOARD_H;
+
+  private casts = new Map<string, Cast>();
 
   constructor() {
     super(GlideDropScene.KEY);
@@ -37,7 +41,8 @@ export class GlideDropScene extends BoardsScene<GlideState> {
     if (next.last) popText(this, s.x, s.y - 40, `+${next.last}`, '#ffd166', 44);
   }
 
-  protected drawStatic(_slot: Slot, g: Phaser.GameObjects.Graphics) {
+  protected drawStatic(slot: Slot, g: Phaser.GameObjects.Graphics) {
+    this.casts.set(slot.playerId, new Cast(this, slot.container, TALL * slot.scale));
     duskSky(g, 0, 0, BOARD_W, SEA_Y);
     g.fillStyle(SEA, 1).fillRect(0, SEA_Y, BOARD_W, BOARD_H - SEA_Y);
     g.fillStyle(0xffffff, 0.12).fillRect(0, SEA_Y, BOARD_W, 4);
@@ -50,6 +55,9 @@ export class GlideDropScene extends BoardsScene<GlideState> {
 
   protected drawBoard(slot: Slot, g: Phaser.GameObjects.Graphics, t: number, time: number) {
     const v = this.view!;
+    const cast = this.casts.get(slot.playerId)!;
+    cast.begin();
+    const who = crewFor(this.slots.indexOf(slot), hex(slot.board.color));
     const prev = slot.prev!.snap;
     const s = slot.curr!.snap;
     // This flight's target: rings on a float.
@@ -58,7 +66,7 @@ export class GlideDropScene extends BoardsScene<GlideState> {
       const p = at(tx, 0);
       g.fillStyle(RING_COLORS[i], 1).fillEllipse(p.x, p.y + 2, RINGS[i][0] * 2 * BOARD_PX, 10);
     }
-    if (s.status === 'done') return;
+    if (s.status === 'done') return cast.end();
     const same = prev.flight === s.flight && prev.status === s.status;
     const x = same ? lerp(prev.x, s.x, t) : s.x;
     const y = same ? lerp(prev.y, s.y, t) : s.y;
@@ -68,17 +76,24 @@ export class GlideDropScene extends BoardsScene<GlideState> {
       // A splash, or a bullseye.
       const k = (time % 600) / 600;
       g.lineStyle(3, s.last ? GOLD : 0xffffff, 1 - k).strokeEllipse(p.x, SEA_Y, 20 + 40 * k, 8 + 10 * k);
-      if (s.last) ball(g, p.x, SEA_Y - 8, 7, hex(slot.board.color));
-      return;
+      // Standing on the float, or just a head above the water.
+      cast.put('me', who, p.x, s.last ? SEA_Y + 1 : SEA_Y + 16 + Math.sin(time / 200) * 2, TALL);
+      if (!s.last) cast.front.fillStyle(SEA, 1).fillRect(p.x - 22, SEA_Y + 1, 44, 26);
+      return cast.end();
     }
     const c = Math.cos(-a);
     const sn = Math.sin(-a);
     const pt = (dx: number, dy: number) => new Phaser.Math.Vector2(p.x + dx * c - dy * sn, p.y + dx * sn + dy * c);
     const color = hex(slot.board.color);
+    // Hanging under their wing, or dropping like a stone with it folded.
     if (s.open) {
-      g.fillStyle(INK, 1).fillPoints([pt(-16, -1), pt(12, -1), pt(-2, -19)], true);
-      g.fillStyle(shade(color, 0.55), 1).fillPoints([pt(-13, -2), pt(9, -2), pt(-2, -15)], true);
+      g.lineStyle(1.5, INK, 1);
+      for (const px of [-14, 14]) g.lineBetween(pt(px, -16).x, pt(px, -16).y, p.x, p.y - 2);
+      g.fillStyle(INK, 1).fillPoints([pt(-25, -13), pt(27, -14), pt(4, -27)], true);
+      g.fillStyle(color, 1).fillPoints([pt(-21, -15), pt(22, -16), pt(4, -25)], true);
+      g.fillStyle(shade(color, 0.5), 1).fillPoints([pt(-3, -15), pt(8, -15.5), pt(4, -25)], true);
     }
-    ball(g, p.x, p.y, 6, color);
+    cast.put('me', who, p.x, p.y + 4, TALL, { middle: true, lean: s.open ? -a * 0.6 : -a + 1.2 });
+    cast.end();
   }
 }

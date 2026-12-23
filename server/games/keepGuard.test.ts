@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { ARENA_R, BALL_TIMES, BRICK_RINGS, BRICKS_PER_RING, CENTER, SHIELD_R, TICK_HZ, keepCenter } from '../../shared/games/keepGuard';
+import { BALL_R, BALL_TIMES, BRICK_RINGS, BRICKS_PER_RING, SHIELD_R, SHIELD_SWING, TICK_HZ, WALL, WORLD_H, WORLD_W, keepCenter, keepFacing } from '../../shared/games/keepGuard';
 import { aim, bricksLeft, newArena, play, speedAt, type Arena } from './keepGuard';
 import { CATCH_HOLD_MS } from '../../shared/games/keepGuard';
 
@@ -9,8 +9,9 @@ const DT = 1 / TICK_HZ;
 /** Sends a ball straight at keep `i` from the middle (and stops any more coming in). */
 function shootAt(a: Arena, i: number) {
   const k = a.keeps[i];
-  const d = Math.hypot(k.x - CENTER, k.y - CENTER);
-  a.balls = [{ id: 1, x: CENTER, y: CENTER, vx: (k.x - CENTER) / d, vy: (k.y - CENTER) / d }];
+  const [cx, cy] = [WORLD_W / 2, WORLD_H / 2];
+  const d = Math.hypot(k.x - cx, k.y - cy);
+  a.balls = [{ id: 1, x: cx, y: cy, vx: (k.x - cx) / d, vy: (k.y - cy) / d }];
   a.launched = BALL_TIMES.length;
 }
 
@@ -64,11 +65,20 @@ describe('Keep Guard', () => {
     assert.equal(a.balls.length, 2);
   });
 
-  it('keeps sit evenly round the rim; two face each other', () => {
-    const left = keepCenter(0, 2);
-    const right = keepCenter(1, 2);
-    assert.ok(Math.abs(left.x - (CENTER - ARENA_R)) < 1e-6 && Math.abs(left.y - CENTER) < 1e-6);
-    assert.ok(Math.abs(right.x - (CENTER + ARENA_R)) < 1e-6 && Math.abs(right.y - CENTER) < 1e-6);
+  it('keeps sit against the walls, clear of the corners and each other; two face each other', () => {
+    assert.deepEqual([keepCenter(0, 2), keepCenter(1, 2)], [{ x: WALL, y: WORLD_H / 2 }, { x: WORLD_W - WALL, y: WORLD_H / 2 }]);
+    const reach = SHIELD_R + BALL_R * 2;
+    for (let n = 1; n <= 8; n++) {
+      const keeps = Array.from({ length: n }, (_, i) => ({ ...keepCenter(i, n), a: keepFacing(i, n) }));
+      keeps.forEach((k, i) => {
+        // The way it faces is into the arena, and its half circle fits.
+        for (const swing of [-SHIELD_SWING, 0, SHIELD_SWING]) {
+          const [x, y] = [k.x + Math.cos(k.a + swing) * reach, k.y + Math.sin(k.a + swing) * reach];
+          assert.ok(x > 0 && x < WORLD_W && y > 0 && y < WORLD_H, `${n} players, keep ${i}`);
+        }
+        for (const o of keeps.slice(i + 1)) assert.ok(Math.hypot(k.x - o.x, k.y - o.y) > reach * 2, `${n} players, room between keeps`);
+      });
+    }
   });
 
   it('a shield in the way bats the ball back', () => {
@@ -104,6 +114,6 @@ describe('Keep Guard', () => {
     assert.ok(speedAt(60_000) > speedAt(0));
     // Nothing gets out of the arena.
     for (let t = 0; t < 30 * TICK_HZ; t++) play(a, DT, BALL_TIMES[1] + t * 33);
-    for (const b of a.balls) assert.ok(Math.hypot(b.x - CENTER, b.y - CENTER) <= ARENA_R + 1);
+    for (const b of a.balls) assert.ok(b.x > 0 && b.x < WORLD_W && b.y > 0 && b.y < WORLD_H);
   });
 });

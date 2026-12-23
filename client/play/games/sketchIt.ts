@@ -5,6 +5,9 @@ import type { Controller } from '../main';
 /** The artist's ink goes to the server this often. */
 const SEND_MS = 100;
 
+/** The blanks with wide gaps between words, only going onto a new line there. */
+const blanksOn = (word: string) => word.split(/ {3,}/).map((w) => w.replaceAll(' ', '\u00a0')).join('   ');
+
 /**
  * The artist gets the word and a canvas (with colours, sizes and Clear); everyone else gets a box
  * to type guesses in, with what they've tried.
@@ -157,8 +160,11 @@ export function createSketchIt(root: HTMLElement, send: (input: unknown) => void
     drawEl.hidden = !(artist && drawingNow);
     guessEl.hidden = artist || !drawingNow || got;
     infoEl.hidden = (artist && drawingNow) || (!artist && drawingNow && !got);
-    wordEl.textContent = drawingNow ? (artist ? `Draw: ${v.word}` : v.word) : '';
-    missesEl.textContent = v.misses?.length ? `Not: ${v.misses.join(', ')}` : 'Watch the TV and type what you think it is.';
+    wordEl.textContent = drawingNow ? (artist ? `Draw: ${v.word}` : blanksOn(v.word)) : '';
+    const misses = v.misses ?? [];
+    const close = !!misses[misses.length - 1]?.close;
+    missesEl.textContent = misses.length ? `${close ? 'So close! ' : ''}Not: ${misses.map((m) => m.text).join(', ')}` : 'Watch the TV and type what you think it is.';
+    missesEl.classList.toggle('sk-close', close);
     const artistName = v.players.find((p) => p.id === v.artist)?.name ?? '';
     let title = '';
     const lines: string[] = [];

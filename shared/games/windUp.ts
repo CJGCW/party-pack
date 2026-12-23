@@ -4,7 +4,7 @@ import type { VolleyHostView, VolleyPlayerView } from '../volleys';
 export const WIND_UP: GameInfo = {
   id: 'wind-up',
   name: 'Wind-Up Race',
-  description: 'Wind up your toy: circle your finger round the key on your phone, as fast as you can, for 10 seconds. Faster circles store more. Then all the toys let go and walk. Farthest wins.',
+  description: 'Wind yourself up: circle your finger round the key on your phone, as fast as you can, for 10 seconds. Faster circles store more. Then everyone lets go and walks. Farthest wins.',
   minPlayers: 1,
   maxPlayers: 8,
   modes: [{ id: 'standard', name: 'Standard', description: 'Farthest walk wins.' }],

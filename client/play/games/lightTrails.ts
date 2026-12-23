@@ -16,7 +16,7 @@ const CLOCKWISE: Dir[] = ['up', 'right', 'down', 'left'];
 
 /**
  * A big pad: swipe the way you want to turn (arrow keys work too). Keep your finger down and
- * swipe again for a quick second turn. With motion sensors, Steer turns the phone into the
+ * swipe again for a quick second turn. BOOST (or space) is there once a round. With motion sensors, Steer turns the phone into the
  * handlebars: turn it right or left, like a wheel, and the cycle turns that way.
  */
 export function createLightTrails(root: HTMLElement, send: (input: unknown) => void): Controller {
@@ -28,7 +28,7 @@ export function createLightTrails(root: HTMLElement, send: (input: unknown) => v
   /** Which way the cycle's heading, counting turns the server hasn't made yet. */
   let heading: Dir = 'up';
   let serverDir: Dir | null = null;
-  const steer = new Steer(null);
+  const steer = new Steer();
 
   const headerEl = h('span');
   const timerEl = h('span', { class: 'wr-timer' });
@@ -40,7 +40,8 @@ export function createLightTrails(root: HTMLElement, send: (input: unknown) => v
   const infoEl = h('div', { class: 'pd-info' }, infoTitle, infoLines);
   const statsEl = h('div', { class: 'pd-stats' });
   const steerBtn = h('button', { type: 'button', class: 'secondary' }, 'Steer: off') as HTMLButtonElement;
-  root.append(h('div', { class: 'pd' }, h('div', { class: 'wr-top' }, headerEl, timerEl, scoreEl), pad, steerBtn, infoEl, statsEl));
+  const boostBtn = h('button', { type: 'button', class: 'lt-boost' }, 'BOOST') as HTMLButtonElement;
+  root.append(h('div', { class: 'pd' }, h('div', { class: 'wr-top' }, headerEl, timerEl, scoreEl), pad, boostBtn, steerBtn, infoEl, statsEl));
 
   function turn(dir: Dir) {
     if (!view || !isPlaying(view)) return;
@@ -49,6 +50,17 @@ export function createLightTrails(root: HTMLElement, send: (input: unknown) => v
     heading = dir;
     send({ type: 'turn', dir } satisfies TrailsInput);
   }
+
+  function boost() {
+    if (view?.phase !== 'play' || !isPlaying(view) || view.state?.boost !== 'ready') return;
+    navigator.vibrate?.([20, 20, 60]);
+    send({ type: 'boost' } satisfies TrailsInput);
+  }
+  // On press, not on click, so it goes the instant the thumb lands.
+  boostBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    boost();
+  });
 
   steerBtn.addEventListener('click', () => {
     steering = !steering;
@@ -84,6 +96,11 @@ export function createLightTrails(root: HTMLElement, send: (input: unknown) => v
   pad.addEventListener('pointerup', end);
   pad.addEventListener('pointercancel', end);
   const onKey = (e: KeyboardEvent) => {
+    if (e.code === 'Space' && !e.repeat) {
+      e.preventDefault();
+      boost();
+      return;
+    }
     const dir = KEY_DIRS[e.code];
     if (!dir) return;
     e.preventDefault();
@@ -98,9 +115,14 @@ export function createLightTrails(root: HTMLElement, send: (input: unknown) => v
     scoreEl.textContent = `${v.score.toLocaleString()} pts`;
     const playing = isPlaying(v);
     pad.hidden = !playing;
+    boostBtn.hidden = !playing;
     steerBtn.hidden = !playing || !sensorsLive();
     infoEl.hidden = playing;
     if (v.state) {
+      const { boost: b } = v.state;
+      boostBtn.disabled = b === 'used';
+      boostBtn.classList.toggle('on', b === 'on');
+      boostBtn.textContent = b === 'ready' ? 'BOOST' : b === 'on' ? 'BOOSTING!' : 'BOOST USED';
       arrowEl.textContent = ARROWS[v.state.dir];
       arrowEl.style.color = v.state.color;
       if (v.state.dir !== serverDir) heading = serverDir = v.state.dir;

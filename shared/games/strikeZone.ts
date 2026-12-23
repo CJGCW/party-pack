@@ -14,8 +14,8 @@ export const STRIKE_ZONE: GameInfo = {
 // skips the second ball and adds the next two balls, a spare adds the next one, and a strike or
 // spare in the last frame earns the balls to pay for it.
 // The lane's seen from above, in metres: x across (0 in the middle), y up the lane from the foul
-// line. The TV draws it PX pixels a metre on its side: foul line on the left, pins on the right,
-// under a strip for the name and frames.
+// line. On the board it's on its side, PX pixels a metre: foul line on the left, pins on the right,
+// under a strip TOP high. The TV shows that twice: all of it small, and the pins' end close up.
 
 export const FRAMES = 3;
 /** The most balls a round can take: two a frame, and one more in the last. */

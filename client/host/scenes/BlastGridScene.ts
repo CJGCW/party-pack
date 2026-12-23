@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import type { ArenaEntry } from '../../../shared/arena';
 import { CELL, type BlastWorld } from '../../../shared/games/blastGrid';
 import { FIRE, FLOOR_A, FLOOR_B, FLOOR_DARK, GOLD, GOOD, INK, SKY, STONE, WOOD, ball, block, glow, shade, softShadow } from '../art';
+import { Cast, crewFor, spot } from '../crew';
 import { ArenaScene } from '../arenaScene';
 import { burst, impact } from '../fx';
 import { hex } from '../theme';
@@ -20,8 +21,14 @@ export class BlastGridScene extends ArenaScene<BlastWorld> {
   protected readonly worldW = WORLD_W;
   protected readonly worldH = WORLD_H;
 
+  private cast: Cast | null = null;
+
   constructor() {
     super(BlastGridScene.KEY);
+  }
+
+  protected setup() {
+    this.cast = null;
   }
 
   protected statusText(p: ArenaEntry) {
@@ -105,15 +112,17 @@ export class BlastGridScene extends ArenaScene<BlastWorld> {
       g.fillStyle(GOLD, 1).fillCircle(cx, cy, s * 0.34 * flicker);
       g.fillStyle(0xffffff, 0.9).fillCircle(cx, cy, s * 0.17 * flicker);
     }
-    for (const b of curr.bombers) {
+    const cast = (this.cast ??= new Cast(this, this.worldLayer, 80 * this.worldScale));
+    cast.begin();
+    for (const b of [...curr.bombers].sort((p, q) => p.y - q.y)) {
       if (!b.alive) continue;
       const was = prev.bombers.find((o) => o.playerId === b.playerId);
       const p = at((was ? lerp(was.x, b.x, t) : b.x) + 0.5, (was ? lerp(was.y, b.y, t) : b.y) + 0.5);
-      const r = s * 0.36;
-      softShadow(g, p.x, p.y + r * 0.95, r * 1.9, r * 0.6);
-      ball(g, p.x, p.y, r, hex(b.color));
-      g.fillStyle(0xffffff, 1).fillCircle(p.x - r * 0.35, p.y - r * 0.05, r * 0.26).fillCircle(p.x + r * 0.35, p.y - r * 0.05, r * 0.26);
-      g.fillStyle(INK, 1).fillCircle(p.x - r * 0.3, p.y, r * 0.13).fillCircle(p.x + r * 0.4, p.y, r * 0.13);
+      const moving = !!was && (was.x !== b.x || was.y !== b.y);
+      const step = moving ? Math.sin(time / 70) : 0;
+      spot(g, p.x, p.y + s * 0.33, s * 0.72, hex(b.color));
+      cast.put(b.playerId, crewFor(this.view!.players.findIndex((o) => o.playerId === b.playerId), hex(b.color)), p.x, p.y + s * 0.38 - Math.abs(step) * 3, s * 1.18, { lean: step * 0.1 });
     }
+    cast.end();
   }
 }

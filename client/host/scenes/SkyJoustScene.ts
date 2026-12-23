@@ -1,13 +1,16 @@
 import Phaser from 'phaser';
 import type { ArenaEntry } from '../../../shared/arena';
-import { LAVA_Y, LEDGES, RIDER_R, WORLD_H, WORLD_W, type JousterView, type JoustWorld } from '../../../shared/games/skyJoust';
-import { FIRE, FLOOR_A, FLOOR_DARK, GOLD, INK, STONE, ball, block, shade } from '../art';
+import { BODY_HALF, LAVA_Y, LEDGES, LEDGE_H, MAX_VX, RIDER_R, WORLD_H, WORLD_W, type JousterView, type JoustWorld } from '../../../shared/games/skyJoust';
+import { FIRE, FLOOR_A, FLOOR_DARK, GOLD, INK, STONE, block, shade } from '../art';
+import { Cast, crewFor } from '../crew';
 import { ArenaScene } from '../arenaScene';
 import { burst, impact } from '../fx';
 import { hex } from '../theme';
 
 /** Wings stay up this long after a flap. */
 const FLAP_MS = 180;
+/** Their body comes to just the size that counts as hitting things (BODY_HALF, BODY_UP); only the hat, wings and lance stick out. */
+const TALL = 84;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /** The TV during Sky Joust: the cave, its ledges and lava, and everyone flying (wrapping round the sides). */
@@ -17,12 +20,17 @@ export class SkyJoustScene extends ArenaScene<JoustWorld> {
   protected readonly scoring = 'survival';
   protected readonly worldW = WORLD_W;
   protected readonly worldH = WORLD_H;
+  private cast: Cast | null = null;
   private flappedAt = new Map<string, number>();
   /** When each rider was last seen going left (so they keep facing that way while still). */
   private facingLeft = new Map<string, boolean>();
 
   constructor() {
     super(SkyJoustScene.KEY);
+  }
+
+  protected setup() {
+    this.cast = null;
   }
 
   protected statusText(p: ArenaEntry) {
@@ -55,7 +63,7 @@ export class SkyJoustScene extends ArenaScene<JoustWorld> {
     g.fillStyle(shade(STONE, -0.45), 1);
     for (let i = 0; i < 12; i++) g.fillTriangle(i * 140, 0, i * 140 + 70, 50 + (i % 3) * 30, i * 140 + 140, 0);
     for (const [left, top, width] of LEDGES) {
-      block(g, left - 4, top - 4, width + 8, 32, STONE);
+      block(g, left - 4, top - 4, width + 8, LEDGE_H + 8, STONE);
     }
   }
 
@@ -67,6 +75,8 @@ export class SkyJoustScene extends ArenaScene<JoustWorld> {
     g.fillStyle(GOLD, 1);
     for (let x = 0; x < WORLD_W; x += 40) g.fillCircle(x + 20, LAVA_Y + 4 + 6 * Math.sin(time / 300 + x * 0.05), 14);
     const now = performance.now();
+    const cast = (this.cast ??= new Cast(this, this.worldLayer, TALL * this.worldScale));
+    cast.begin();
     for (const r of curr.riders) {
       if (r.down) continue;
       const was = prev.riders.find((o) => o.playerId === r.playerId);
@@ -85,29 +95,30 @@ export class SkyJoustScene extends ArenaScene<JoustWorld> {
       // Drawn again on the far side when it's crossing the edge.
       for (const at of [x, x - WORLD_W, x + WORLD_W]) {
         if (at < -RIDER_R * 3 || at > WORLD_W + RIDER_R * 3) continue;
-        this.drawRider(g, r, at, y, wingsUp, time);
+        this.drawRider(g, cast, r, at, y, wingsUp, time);
       }
     }
+    cast.end();
   }
 
-  private drawRider(g: Phaser.GameObjects.Graphics, r: JousterView, x: number, y: number, wingsUp: boolean, time: number) {
+  private drawRider(g: Phaser.GameObjects.Graphics, cast: Cast, r: JousterView, x: number, y: number, wingsUp: boolean, time: number) {
     const dir = this.facingLeft.get(r.playerId) ? -1 : 1;
     const color = hex(r.color);
     // Blink while safe after coming back.
     const alpha = r.safe ? 0.45 + 0.35 * Math.sin(time / 60) : 1;
+    const lean = Phaser.Math.Clamp(r.vx / MAX_VX, -1, 1) * 0.28;
+    // Strapped-on wings in their colour, behind them: up after a flap, down otherwise.
+    const wy = wingsUp ? -RIDER_R * 1.5 : RIDER_R * 0.8;
+    for (const side of [-1, 1]) {
+      const tip = { x: x + side * RIDER_R * 1.75, y: y + wy };
+      g.fillStyle(INK, alpha).fillTriangle(x + side * 6, y - 20, tip.x + side * 8, tip.y - Math.sign(wy) * 2 - 4, x + side * 10, y + 22);
+      g.fillStyle(color, alpha).fillTriangle(x + side * 8, y - 14, tip.x, tip.y, x + side * 12, y + 15);
+      g.lineStyle(4, shade(color, 0.45), alpha).lineBetween(x + side * 12, y - 8, tip.x - side * 10, tip.y - Math.sign(wy) * 3);
+    }
+    cast.put(`${r.playerId}${Math.round((x - r.x) / WORLD_W)}`, crewFor(this.view!.players.findIndex((p) => p.playerId === r.playerId), color), x, y + RIDER_R + 6, TALL, { lean, alpha });
     // The lance, pointing the way they face.
-    g.lineStyle(6, 0xe8e0ff, alpha).lineBetween(x - dir * 10, y - 4, x + dir * (RIDER_R + 26), y - 10);
-    // Wings: up after a flap, down otherwise.
-    const wy = wingsUp ? -RIDER_R * 1.3 : RIDER_R * 0.6;
-    g.fillStyle(0x140f2e, alpha).fillTriangle(x - dir * 4, y - 6, x - dir * RIDER_R * 1.4, y + wy - 4, x + dir * 12, y + 4);
-    g.fillStyle(color, alpha * 0.8).fillTriangle(x - dir * 4, y - 4, x - dir * RIDER_R * 1.25, y + wy, x + dir * 8, y + 4);
-    // The body and head.
-    g.fillStyle(INK, alpha).fillEllipse(x, y, RIDER_R * 2 + 8, RIDER_R * 1.5 + 8);
-    g.fillStyle(shade(color, -0.32), alpha).fillEllipse(x, y, RIDER_R * 2, RIDER_R * 1.5);
-    g.fillStyle(color, alpha).fillEllipse(x, y - 3, RIDER_R * 1.8, RIDER_R * 1.2);
-    g.fillStyle(0xffffff, 0.45 * alpha).fillEllipse(x - RIDER_R * 0.3, y - RIDER_R * 0.4, RIDER_R * 0.6, RIDER_R * 0.28);
-    ball(g, x + dir * RIDER_R * 0.8, y - RIDER_R * 0.7, 12, color, alpha);
-    g.fillStyle(GOLD, alpha).fillTriangle(x + dir * (RIDER_R * 0.8 + 8), y - RIDER_R * 0.75, x + dir * (RIDER_R * 0.8 + 22), y - RIDER_R * 0.6, x + dir * (RIDER_R * 0.8 + 8), y - RIDER_R * 0.5);
-    g.fillStyle(INK, alpha).fillCircle(x + dir * (RIDER_R * 0.8 + 3), y - RIDER_R * 0.8, 3);
+    const front = cast.front;
+    front.lineStyle(12, INK, alpha).lineBetween(x - dir * 12, y + 20, x + dir * (BODY_HALF + 16), y + 11);
+    front.lineStyle(6, 0xe8e0ff, alpha).lineBetween(x - dir * 10, y + 20, x + dir * (BODY_HALF + 14), y + 11);
   }
 }

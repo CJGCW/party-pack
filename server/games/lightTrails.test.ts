@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
-import { GRID_H, GRID_W, SHRINK_AT_MS, TICK_HZ, insetAt, startsFor, type TrailsHostView } from '../../shared/games/lightTrails';
+import { BOOST_TICKS, GRID_H, GRID_W, SHRINK_AT_MS, TICK_HZ, insetAt, startsFor, type TrailsHostView } from '../../shared/games/lightTrails';
 import type { PlayerInfo } from '../../shared/protocol';
 import { READY_MS } from './boards';
-import { lightTrails, newGrid, ride, turn } from './lightTrails';
+import { boost, lightTrails, newGrid, ride, turn } from './lightTrails';
 import type { GameContext, MiniGame } from './MiniGame';
 
 const running: MiniGame[] = [];
@@ -51,6 +51,46 @@ describe('Light Trails', () => {
     assert.deepEqual(out, ['c'], 'into the wall eventually');
     assert.equal(insetAt(SHRINK_AT_MS - 1), 0);
     assert.ok(insetAt(SHRINK_AT_MS + 5000) > 1);
+  });
+
+  it('a boost is 75% faster for a second, and only once', () => {
+    const g = newGrid(['a', 'b']);
+    const [a, b] = g.riders;
+    Object.assign(a, { x: 20, y: 20, dir: 'right' });
+    Object.assign(b, { x: 20, y: 40, dir: 'right' });
+    assert.equal(BOOST_TICKS, TICK_HZ, 'a second');
+    assert.equal(boost(a), true);
+    assert.equal(boost(a), false, 'already boosting');
+    for (let i = 0; i < TICK_HZ; i++) ride(g, 0);
+    assert.equal(b.x - 20, TICK_HZ);
+    assert.equal(a.x - 20, Math.floor(TICK_HZ * 1.75));
+    assert.equal(a.boost, 'used');
+    assert.equal(boost(a), false, 'no second go');
+    const from = a.x;
+    for (let i = 0; i < 5; i++) ride(g, 0);
+    assert.equal(a.x - from, 5, 'back to normal');
+    // The trail has no gaps to slip through.
+    for (let x = 20; x <= a.x; x++) assert.ok(x === 20 || g.taken[20 * GRID_W + x], `a gap at ${x}`);
+    assert.equal(newGrid(['a']).riders[0].boost, 'ready', 'a fresh one next round');
+  });
+
+  it('boosting into a wall or a trail still crashes, and turns still work', () => {
+    const g = newGrid(['a', 'b']);
+    const [a, b] = g.riders;
+    Object.assign(a, { x: 50, y: 30, dir: 'right' });
+    Object.assign(b, { x: 90, y: 60, dir: 'left' });
+    for (let y = 0; y < GRID_H; y++) g.taken[y * GRID_W + 56] = 1;
+    boost(a);
+    let out: string[] = [];
+    for (let i = 0; i < 6 && !out.length; i++) out = ride(g, 0);
+    assert.deepEqual(out, ['a']);
+    assert.equal(a.x, 56, 'stopped by it, not jumped over');
+    boost(b);
+    ride(g, 0);
+    turn(b, 'up');
+    turn(b, 'right');
+    ride(g, 0);
+    assert.equal(b.dir, 'right', 'two moves in a tick takes two turns');
   });
 
   it('the round ends when only one is left riding, who scores the most', () => {

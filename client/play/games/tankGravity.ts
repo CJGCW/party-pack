@@ -44,7 +44,7 @@ export function createTankGravity(root: HTMLElement, send: (input: unknown) => v
   const statsEl = h('div', { class: 'pd-stats' });
   root.append(h('div', { class: 'pd' }, h('div', { class: 'wr-top' }, headerEl, timerEl, scoreEl), aimEl, infoEl, statsEl));
 
-  const steer = new Steer(null, { wheelGain: WHEEL_GAIN });
+  const steer = new Steer({ wheelGain: WHEEL_GAIN });
   const canAim = () => !!view?.state && view.phase === 'aim' && view.hasBoard && !view.locked && view.state.hp > 0;
 
   function show() {
@@ -133,7 +133,7 @@ export function createTankGravity(root: HTMLElement, send: (input: unknown) => v
     aimEl.hidden = !aiming;
     infoEl.hidden = aiming;
     permissionBtn.hidden = !needsMotionPermission();
-    hintEl.textContent = `Volley ${v.volley} of ${v.totalVolleys}. ${sensorsLive() ? 'Turn your phone to aim, or point at the dial.' : 'Point at the dial to aim.'} Shells curve round the planets!`;
+    hintEl.textContent = `Volley ${v.volley} of ${v.totalVolleys}. ${sensorsLive() ? 'Turn your phone to aim, or point at the dial.' : 'Point at the dial to aim.'} The TV shows how it’ll curve.`;
     let title = '';
     const lines: string[] = [];
     if (!v.hasBoard) title = "You'll get a tank next round.";
@@ -164,7 +164,10 @@ export function createTankGravity(root: HTMLElement, send: (input: unknown) => v
   return {
     update(raw) {
       const next = raw as GravityPlayerView;
-      if (next.state && (next.volley !== view?.volley || next.puzzleNumber !== view?.puzzleNumber)) angle = base = next.state.aim.angle;
+      if (next.state && (next.volley !== view?.volley || next.puzzleNumber !== view?.puzzleNumber)) {
+        angle = base = next.state.aim.angle;
+        power = next.state.aim.power;
+      }
       view = next;
       phaseEndsAt = performance.now() + view.msLeft;
       render();

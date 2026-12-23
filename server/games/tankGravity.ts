@@ -8,10 +8,11 @@ import {
   HP,
   SPACE_H,
   SPACE_W,
+  STEP,
   TANK_R,
   VOLLEYS,
-  pull,
-  shellSpeed,
+  flyShell,
+  launch,
   type GravityAim,
   type GravityInput,
   type GravityPlayerState,
@@ -24,7 +25,6 @@ import { Recorder } from './recorder';
 import { seededRandom } from './random';
 import { VolleyGame } from './volleys';
 
-const STEP = 1 / 120;
 const FPS = 30;
 const PLANET_COLORS = [0x8b7cf6, 0x5ec8f2, 0xff9f43, 0x4cd37a];
 
@@ -63,16 +63,67 @@ export function placeTank(planets: Planet[], i: number, n: number): GravityTank 
   return { index: i, x: planet.x + Math.cos(up) * (planet.r + TANK_R * 0.8), y: planet.y + Math.sin(up) * (planet.r + TANK_R * 0.8), up, hp: HP, hpBefore: HP, dealt: 0 };
 }
 
+/** Every tank needs at least this share of all the aims it could take to hurt a rival, and one-on-one, neither more than this many times the other's. */
+const FAIR_SHARE = 0.01;
+const FAIR_RATIO = 2.5;
+/** Spaces tried for a fair one before settling for the fairest so far. */
+const SPACES = 12;
+
+/**
+ * How easy each tank's rivals are to hurt from where it sits: the share of a sweep of aims (all the
+ * way round, at every power) that would. Also how easily each gets hurt.
+ */
+export function reach(planets: Planet[], tanks: { x: number; y: number }[]) {
+  const [angles, powers] = tanks.length > 4 ? [48, 6] : [72, 8];
+  const hits = tanks.map(() => 0);
+  const hitBy = tanks.map(() => 0);
+  const dt = STEP * 1.5;
+  tanks.forEach((tank, k) => {
+    for (let a = 0; a < angles; a++) {
+      for (let p = 0; p < powers; p++) {
+        const s = launch(tank, { angle: (a / angles) * Math.PI * 2, power: p / (powers - 1) });
+        for (let t = 0; t < FLIGHT_S; t += dt) {
+          flyShell(planets, s, dt);
+          if (s.x < -400 || s.x > SPACE_W + 400 || s.y < -400 || s.y > SPACE_H + 400) break;
+          const landed = planets.some((q) => Math.hypot(q.x - s.x, q.y - s.y) < q.r);
+          if (!landed && !tanks.some((o, i) => i !== k && Math.hypot(o.x - s.x, o.y - s.y) < TANK_R)) continue;
+          // Well inside the blast, not just singed by it.
+          const near = tanks.map((o, i) => (i !== k && Math.hypot(o.x - s.x, o.y - s.y) < BLAST_R * 0.8 ? i : -1)).filter((i) => i >= 0);
+          if (near.length) hits[k]++;
+          for (const i of near) hitBy[i]++;
+          break;
+        }
+      }
+    }
+  });
+  const all = angles * powers;
+  return { hits: hits.map((n) => n / all), hitBy: hitBy.map((n) => n / all) };
+}
+
+/** A bit of space for `n` tanks where everyone has a fair shot at someone, from the seed. */
+export function makeSpace(seed: number, n: number): { planets: Planet[]; tanks: GravityTank[] } {
+  let best: { planets: Planet[]; tanks: GravityTank[]; score: number } | null = null;
+  for (let i = 0; i < SPACES; i++) {
+    const planets = makePlanets((seed + i * 7_919) >>> 0);
+    const tanks = Array.from({ length: n }, (_, k) => placeTank(planets, k, n));
+    if (n < 2) return { planets, tanks };
+    const { hits, hitBy } = reach(planets, tanks);
+    const least = Math.min(...hits, ...hitBy);
+    const ratio = n === 2 ? Math.max(...hits) / Math.max(1e-6, Math.min(...hits)) : 1;
+    if (least >= FAIR_SHARE && ratio <= FAIR_RATIO) return { planets, tanks };
+    const score = least / Math.max(1, ratio / FAIR_RATIO);
+    if (!best || score > best.score) best = { planets, tanks, score };
+  }
+  return best!;
+}
+
 /**
  * Fires every live tank's shell at once and flies them together, recording it. Shells burst on a
  * planet or a tank; blasts hurt every tank near them. Returns the recording and the blasts.
  */
 export function volley(planets: Planet[], tanks: GravityTank[], aims: Map<GravityTank, GravityAim>) {
   const recorder = new Recorder(FPS, 0.5, 10);
-  const shells = [...aims].map(([tank, aim], i) => {
-    const v = shellSpeed(aim.power);
-    return { id: i + 1, owner: tank, x: tank.x + Math.cos(aim.angle) * (TANK_R + 6), y: tank.y + Math.sin(aim.angle) * (TANK_R + 6), vx: Math.cos(aim.angle) * v, vy: Math.sin(aim.angle) * v, live: true };
-  });
+  const shells = [...aims].map(([tank, aim], i) => ({ id: i + 1, owner: tank, ...launch(tank, aim), live: true }));
   const blasts: number[] = [];
   const hurt = new Map<GravityTank, number>();
   const burst = (shell: (typeof shells)[number], frame: number, hit: GravityTank | null) => {
@@ -95,11 +146,7 @@ export function volley(planets: Planet[], tanks: GravityTank[], aims: Map<Gravit
   for (let step = 1; step * STEP < FLIGHT_S && shells.some((s) => s.live); step++) {
     for (const s of shells) {
       if (!s.live) continue;
-      const { ax, ay } = pull(planets, s.x, s.y);
-      s.vx += ax * STEP;
-      s.vy += ay * STEP;
-      s.x += s.vx * STEP;
-      s.y += s.vy * STEP;
+      flyShell(planets, s, STEP);
       const planet = planets.find((p) => Math.hypot(p.x - s.x, p.y - s.y) < p.r);
       // Its own tank can't be hit in the first moment (it starts right by it).
       const tank = tanks.find((t) => t.hp > 0 && Math.hypot(t.x - s.x, t.y - s.y) < TANK_R && (t !== s.owner || step * STEP > 0.15));
@@ -111,6 +158,8 @@ export function volley(planets: Planet[], tanks: GravityTank[], aims: Map<Gravit
       frame++;
     }
   }
+  // Still going round when time's up: it goes off there (unless nobody could see it).
+  for (const s of shells) if (s.live && s.x > 0 && s.x < SPACE_W && s.y > 0 && s.y < SPACE_H) burst(s, frame, null);
   recorder.capture(things());
   for (const [t, damage] of hurt) t.hp = Math.max(0, Math.round(t.hp - damage));
   for (const t of tanks) t.dealt = Math.round(t.dealt);
@@ -129,16 +178,15 @@ class TankGravity extends VolleyGame<GravityTank, GravityTankView, GravityPlayer
   }
 
   protected beforeRound() {
-    this.planets = makePlanets(this.seed);
-    this.tanks = [];
+    const { planets, tanks } = makeSpace(this.seed, this.ctx.players().length);
+    this.planets = planets;
+    this.tanks = tanks;
     this.shot = null;
     this.blasts = [];
   }
 
   protected newBoard(_seed: number, index: number) {
-    const tank = placeTank(this.planets, index, this.ctx.players().length);
-    this.tanks.push(tank);
-    return tank;
+    return this.tanks[index];
   }
 
   protected beforeVolley() {
@@ -150,8 +198,9 @@ class TankGravity extends VolleyGame<GravityTank, GravityTankView, GravityPlayer
     return t.hp > 0;
   }
 
-  protected defaultAim(): GravityAim {
-    return { angle: -Math.PI / 2, power: 0.5 };
+  /** Straight up from its planet, whichever way that is. */
+  protected defaultAim(tank: GravityTank): GravityAim {
+    return { angle: tank.up, power: 0.5 };
   }
 
   protected readAim(raw: unknown): GravityAim | null {

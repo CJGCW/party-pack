@@ -24,6 +24,18 @@ describe('Power Beat', () => {
     assert.equal(h.power, STREAK_STEP * POINTS.perfect + STREAK_BONUS);
   });
 
+  it("learns how late a player hears the music, but not someone who can't keep time", () => {
+    const g = newGenerator();
+    // A TV 130 ms behind: the first few are only good, then they're dead on.
+    const kinds = Array.from({ length: 12 }, (_, i) => judge(g, 40_000 + 2_000 + i * 600 + 130 + (i % 3) * 10, { epoch: 42_000, period: 600 }));
+    assert.deepEqual(kinds.slice(0, 4), ['good', 'good', 'good', 'good']);
+    assert.ok(kinds.slice(4).every((k) => k === 'perfect'));
+    // Tapping halfway between beats stays off.
+    const h = newGenerator();
+    const off = Array.from({ length: 12 }, (_, i) => judge(h, 42_000 + i * 600 + 330, { epoch: 42_000, period: 600 }));
+    assert.ok(off.every((k) => k !== 'perfect'), off.join());
+  });
+
   it('mashing overloads you for a moment', () => {
     const g = newGenerator();
     let last: string = '';

@@ -3,6 +3,7 @@ import { DANGER, GOLD, INK, STONE, ball, shade } from '../art';
 import { roundOf } from '../../../shared/protocol';
 import type { CallState, RoomState, SpinState } from '../../../shared/protocol';
 import { listen, net } from '../net';
+import { sound } from '../sound/effects';
 import { COLORS, HEIGHT, WIDTH, addBackdrop, burstConfetti, hex, panel, text } from '../theme';
 
 const CENTER_X = WIDTH / 2;
@@ -62,6 +63,7 @@ export class SpinnerScene extends Phaser.Scene {
     if (slice !== this.lastSlice) {
       if (this.lastSlice !== -1) {
         this.tweens.killTweensOf(this.arrow);
+        sound('tick', { k: 0.8, v: 1.6 });
         this.arrow.setAngle(-18);
         this.tweens.add({ targets: this.arrow, angle: 0, duration: 90, ease: 'Back.easeOut' });
       }
@@ -250,6 +252,7 @@ export class SpinnerScene extends Phaser.Scene {
   }
 
   private showChosen(label: string, index: number) {
+    sound('right');
     const chosen = this.labels[index];
     this.tweens.add({ targets: chosen, scale: chosen.scale * 1.25, duration: 300, yoyo: true, repeat: 2 });
     const banner = text(this, 0, 0, label.toUpperCase(), 84, COLORS.text, {

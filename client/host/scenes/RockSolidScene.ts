@@ -3,21 +3,24 @@ import { DANGER, FLOOR_A, FLOOR_DARK, GOLD, INK, STONE, ball, block, shade, soft
 import { burst, impact } from '../fx';
 import type { BoardView } from '../../../shared/boards';
 import { BOARD_H, BOARD_W, GROUND_Y, HEARTS, ROCK_R, rocksFor, type Rock, type RockState } from '../../../shared/games/rockSolid';
+import { Cast, crewFor, spot } from '../crew';
 import { BoardsScene, type BoardSlot } from '../boardsScene';
 import { hex } from '../theme';
 
 type Slot = BoardSlot<RockState, RockState>;
 
+const TALL = 164;
 /** A hit flashes red for this long. */
 const HIT_MS = 400;
 
-/** The TV during Rock Solid: everyone's blob in a column (see ../boardsScene), the same rocks dropping on each. */
+/** The TV during Rock Solid: everyone in a column (see ../boardsScene), the same rocks dropping on each. */
 export class RockSolidScene extends BoardsScene<RockState> {
   static readonly KEY = 'rock-solid';
   protected readonly title = 'ROCK SOLID';
   protected readonly scoring = 'survival';
   protected readonly boardW = BOARD_W;
   protected readonly boardH = BOARD_H;
+  private casts = new Map<string, Cast>();
   private rocks: Rock[] = [];
   private seed = -1;
   private hitAt = new Map<string, number>();
@@ -39,9 +42,16 @@ export class RockSolidScene extends BoardsScene<RockState> {
     }
   }
 
-  protected drawStatic(_slot: Slot, g: Phaser.GameObjects.Graphics) {
+  protected drawStatic(slot: Slot, g: Phaser.GameObjects.Graphics) {
+    const cast = new Cast(this, slot.container, TALL * slot.scale);
+    cast.ready(crewFor(this.crewIndex(slot), hex(slot.board.color)), 'stone');
+    this.casts.set(slot.playerId, cast);
     g.fillGradientStyle(FLOOR_A, FLOOR_A, FLOOR_DARK, FLOOR_DARK, 1).fillRect(0, 0, BOARD_W, BOARD_H);
     block(g, -20, GROUND_Y + 30, BOARD_W + 40, BOARD_H - GROUND_Y, STONE);
+  }
+
+  private crewIndex(slot: Slot) {
+    return this.view?.boards.findIndex((b) => b.playerId === slot.playerId) ?? 0;
   }
 
   protected drawBoard(slot: Slot, g: Phaser.GameObjects.Graphics, _t: number, time: number) {
@@ -71,18 +81,15 @@ export class RockSolidScene extends BoardsScene<RockState> {
         ball(g, x, y, ROCK_R, shade(STONE, 0.15));
       }
     }
-    // The blob: soft and coloured, or grey stone.
+    // Whoever's under it all: themselves, or grey stone (and laid out once they're out).
     const hit = performance.now() - (this.hitAt.get(slot.playerId) ?? -1e9) < HIT_MS;
-    const squash = s.hard ? 1 : 1 + 0.04 * Math.sin(time / 150);
-    const bodyColor = out ? 0x444444 : hit ? DANGER : s.hard ? 0x9a93b8 : hex(slot.board.color);
-    softShadow(g, cx, GROUND_Y + 54, 150, 22);
-    g.fillStyle(INK, 1).fillEllipse(cx, GROUND_Y, 136 * squash, 116 / squash);
-    g.fillStyle(shade(bodyColor, -0.3), 1).fillEllipse(cx, GROUND_Y, 128 * squash, 108 / squash);
-    g.fillStyle(bodyColor, 1).fillEllipse(cx - 2, GROUND_Y - 6, 112 * squash, 90 / squash);
-    g.fillStyle(0xffffff, 0.45).fillEllipse(cx - 34, GROUND_Y - 34, 34, 18);
-    if (s.hard) g.lineStyle(3, 0x6d6496, 1).lineBetween(cx - 30, GROUND_Y - 30, cx - 10, GROUND_Y - 5).lineBetween(cx + 20, GROUND_Y - 35, cx + 35, GROUND_Y + 10);
-    g.fillStyle(0xffffff, 1).fillCircle(cx - 22, GROUND_Y - 12, 10).fillCircle(cx + 22, GROUND_Y - 12, 10);
-    g.fillStyle(0x140f2e, 1).fillCircle(cx - 20, GROUND_Y - 10, 5).fillCircle(cx + 24, GROUND_Y - 10, 5);
+    const cast = this.casts.get(slot.playerId)!;
+    cast.begin();
+    const who = crewFor(this.crewIndex(slot), hex(slot.board.color));
+    spot(g, cx, GROUND_Y + 46, 128, s.hard ? 0x9a93b8 : hex(slot.board.color));
+    if (out) cast.put('me', who, cx, GROUND_Y - 8, TALL, { middle: true, lean: 1.5, tint: 0x9a93b8 });
+    else cast.put('me', who, cx, GROUND_Y + 48, TALL, s.hard ? { look: 'stone' } : { tint: hit ? DANGER : 0xffffff, stretch: hit ? 0.72 : 1 + 0.025 * Math.sin(time / 150) });
+    cast.end();
     // Energy left.
     g.fillStyle(INK, 1).fillRoundedRect(20, BOARD_H - 26, BOARD_W - 40, 18, 9);
     g.fillStyle(s.energy < 0.25 ? DANGER : GOLD, 1).fillRoundedRect(23, BOARD_H - 23, Math.max(12, (BOARD_W - 46) * s.energy), 12, 6);

@@ -7,7 +7,6 @@ export function createSkyJoust(root: HTMLElement, send: (input: unknown) => void
   return createSteerPad<JoustPlayerState>(root, send, {
     scoring: 'survival',
     hint: 'Turn your phone like a steering wheel to fly left and right; tap FLAP to climb. Hit rivals from above.',
-    dragHint: 'Drag left and right on the dial to fly left and right; tap FLAP to climb. Hit rivals from above.',
     actions: [{ label: 'FLAP', input: { type: 'flap' } }],
     stats: (v) => {
       const lives = v.state?.lives ?? 0;

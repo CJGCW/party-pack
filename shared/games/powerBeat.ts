@@ -4,7 +4,7 @@ import type { GameInfo } from '../protocol';
 export const POWER_BEAT: GameInfo = {
   id: 'power-beat',
   name: 'Power Beat',
-  description: 'Tap in time with the beat to make power. Right on the beat makes the most; off the beat makes a little; mashing overloads you for a moment. Keep a streak going for a bonus. Most power in 45 seconds wins.',
+  description: 'The TV plays a song: tap along with its beat to make power. Right on the beat makes the most; off the beat makes a little; mashing overloads you for a moment. Keep a streak going for a bonus. Most power in 45 seconds wins.',
   minPlayers: 1,
   maxPlayers: 8,
   modes: [{ id: 'standard', name: 'Standard', description: 'Most power wins; the beat gets quicker each round.' }],
@@ -12,7 +12,8 @@ export const POWER_BEAT: GameInfo = {
 
 // A side-by-side boards game (see shared/boards.ts), scored by best score. The beat runs on the
 // server's clock from the round's epoch, so phones and the TV pulse together (see client/clock.ts),
-// and taps carry the server time they were made at, so they're judged fairly.
+// and taps carry the server time they were made at, so they're judged fairly. The TV plays the song
+// (see client/host/sound), and the server learns how late each player hears it.
 
 export const ROUND_MS = 45_000;
 /** The beat's tempo each round (beats a minute), quicker as the game goes on. */

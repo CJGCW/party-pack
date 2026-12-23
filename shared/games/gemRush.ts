@@ -4,7 +4,7 @@ import type { GameInfo } from '../protocol';
 export const GEM_RUSH: GameInfo = {
   id: 'gem-rush',
   name: 'Gem Rush',
-  description: 'Everyone gets the same board of gems on their phone. Swipe a gem to swap it with its neighbour: three or more in a line clear, and the ones above fall in. Chains score more. Most points in 90 seconds wins.',
+  description: 'Everyone gets the same board of gems on their phone. Swipe a gem to swap it with its neighbour, or tap one and then the other: three or more in a line clear, and the ones above fall in. Chains score more. Most points in 90 seconds wins.',
   minPlayers: 1,
   maxPlayers: 8,
   modes: [

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import type { PlayerInfo } from '../../shared/protocol';
-import { DRAW_MS, REVEAL_MS, SKETCH_WORDS, blanks, wordFor, type SketchView } from '../../shared/games/sketchIt';
+import { DRAW_MS, REVEAL_MS, SKETCH_WORDS, blanks, hintLetters, isClose, wordDeck, wordForms, type SketchView } from '../../shared/games/sketchIt';
 import type { GameContext } from './MiniGame';
 import { SketchIt } from './sketchIt';
 
@@ -31,11 +31,11 @@ function setup(names: string[]) {
 describe('Sketch It', () => {
   it('words are blanked for guessers, whole for the artist', () => {
     assert.equal(blanks('ice cream'), '_ _ _    _ _ _ _ _');
-    assert.ok(SKETCH_WORDS.includes(wordFor(1, 0)));
+    assert.equal(blanks("teacher's pet", hintLetters("teacher's pet")), "T _ _ _ _ _ _ ' _    P _ _");
     const { box } = setup(['A', 'B', 'C']);
     const artist = box.host.artist;
     const word = box.phones.get(artist)!.word;
-    assert.ok(SKETCH_WORDS.includes(word.toLowerCase()));
+    assert.ok(SKETCH_WORDS.some((w) => wordForms(w)[0] === word.toLowerCase()));
     const guesser = ['p0', 'p1', 'p2'].find((id) => id !== artist)!;
     assert.ok(box.phones.get(guesser)!.word.includes('_'));
   });
@@ -49,7 +49,7 @@ describe('Sketch It', () => {
     assert.equal(box.host.strokes.length, 1);
     const word = box.phones.get(artist)!.word;
     game!.onInput(g1, { type: 'guess', text: 'not it' });
-    assert.deepEqual(box.phones.get(g1)!.misses, ['not it']);
+    assert.deepEqual(box.phones.get(g1)!.misses, [{ text: 'not it', close: false }]);
     mock.timers.tick(1000);
     game!.onInput(g1, { type: 'guess', text: word.toLowerCase() });
     mock.timers.tick(20_000);
@@ -58,6 +58,23 @@ describe('Sketch It', () => {
     const pts = (id: string) => box.host.players.find((p) => p.id === id)!.turnPoints;
     assert.ok(pts(g1) > pts(g2) && pts(g2) > 0);
     assert.equal(pts(artist), 250);
+  });
+
+  it('no word comes up twice, and none has a double', () => {
+    const deck = wordDeck(7);
+    assert.equal(new Set(deck).size, SKETCH_WORDS.length);
+    assert.notDeepEqual(deck, wordDeck(8));
+    const forms = SKETCH_WORDS.flatMap(wordForms);
+    assert.equal(new Set(forms).size, forms.length);
+    assert.ok(forms.every((f) => f.length <= 40), 'short enough to type');
+  });
+
+  it("says when a guess is close, and takes other ways of saying it", () => {
+    assert.ok(isClose('walking', 'walking the plank'));
+    assert.ok(isClose('plank', 'walking the plank'));
+    assert.ok(!isClose('the pirate', 'walking the plank'));
+    assert.ok(isClose('slide', 'water slide'));
+    assert.deepEqual(wordForms('drive through/drive thru'), ['drive through', 'drive thru']);
   });
 
   it('time runs out: the reveal, then the next artist', () => {

@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { burst, shockwave } from './fx';
+import { sound } from './sound/effects';
 import { COLORS, HEIGHT, WIDTH, hex, text } from './theme';
 
 /** The bar across the top of the screen. */
@@ -63,6 +64,7 @@ export class GameHud {
     const low = secs !== null && secs <= lowAt;
     this.timer.setColor(low ? COLORS.danger : COLORS.text);
     if (low && secs > 0) {
+      sound('hurry');
       this.scene.tweens.killTweensOf(this.timer);
       this.timer.setScale(1.3);
       this.scene.tweens.add({ targets: this.timer, scale: 1, duration: 320, ease: 'Cubic.easeOut' });
@@ -78,12 +80,14 @@ export class GameHud {
     scene.tweens.killTweensOf(count);
     if (secs === null) {
       if (!counted) return count.setText('');
+      sound('go');
       count.setText('GO!').setColor('#6ee7b7').setAlpha(1).setScale(0.6);
       scene.tweens.add({ targets: count, scale: 1.25, alpha: 0, duration: 650, ease: 'Cubic.easeOut' });
       burst(scene, this.countX, HEIGHT / 2, 0x6ee7b7, 50);
       shockwave(scene, this.countX, HEIGHT / 2, 0x6ee7b7, 340);
       return;
     }
+    sound('beep');
     count.setText(String(secs)).setColor(COLORS.accent).setAlpha(1).setScale(1.5);
     scene.tweens.add({ targets: count, scale: 1, duration: 420, ease: 'Back.easeOut' });
     shockwave(scene, this.countX, HEIGHT / 2, hex(COLORS.accent), 240);

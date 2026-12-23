@@ -59,6 +59,8 @@ export interface BarState {
   served: number;
   /** Customers (bar, x), drinks (bar, x) and glasses (bar, x), flat. */
   customers: number[];
+  /** Which customer each one is (counting up as they come in), so the TV draws them the same all the way down. */
+  who: number[];
   drinks: number[];
   glasses: number[];
   /** Counts up with each life lost (for a flash). */

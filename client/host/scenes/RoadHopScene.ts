@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { DANGER, GOLD, INK, STONE, WOOD, ball, block, shade, softShadow } from '../art';
+import { DANGER, STONE, WOOD, ball, block, shade, softShadow } from '../art';
 import { burst } from '../fx';
 import type { BoardView, BoardsHostView } from '../../../shared/boards';
 import {
@@ -14,11 +14,13 @@ import {
   type HopState,
   type Lane,
 } from '../../../shared/games/roadHop';
+import { Cast, crewFor, spot } from '../crew';
 import { BoardsScene, type BoardSlot } from '../boardsScene';
 import { hex } from '../theme';
 
 type Slot = BoardSlot<HopState, HopState>;
 
+const TALL = CELL * 1.2;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const CAR_COLORS = [0xff5d73, 0xffd166, 0x5ec8f2, 0xb48cff, 0xff9f43];
 
@@ -33,6 +35,7 @@ export class RoadHopScene extends BoardsScene<HopState> {
   protected readonly scoring = 'best';
   protected readonly boardW = VIEW_W;
   protected readonly boardH = VIEW_H;
+  private casts = new Map<string, Cast>();
   private lanes: Lane[] = [];
   private clock = { roundMs: 0, at: 0, playing: false };
 
@@ -54,7 +57,9 @@ export class RoadHopScene extends BoardsScene<HopState> {
     return { title: `${board.boardScore} ROWS`, good: board.place === 1 };
   }
 
-  protected drawStatic() {}
+  protected drawStatic(slot: Slot) {
+    this.casts.set(slot.playerId, new Cast(this, slot.container, TALL * slot.scale));
+  }
 
   protected onSnapshot(slot: Slot, prev: HopState, next: HopState) {
     if (next.hit && !prev.hit) {
@@ -76,16 +81,16 @@ export class RoadHopScene extends BoardsScene<HopState> {
     const lastRow = Math.ceil(camera + VIEW_H / CELL) + 1;
     for (let r = firstRow; r <= lastRow && r < this.lanes.length; r++) this.lane(g, this.lanes[r], rowY(r), ms, time);
 
-    // The hopper: a round little bird in the player's colour, beak the way it last hopped, with a hop in its step.
+    // The hopper, up in the air as it hops, leaning the way it's going; flat as a pancake once it's hit.
     const x = Math.abs(curr.x - prev.x) > CELL * 1.5 ? curr.x : lerp(prev.x, curr.x, t);
-    const hopLift = curr.row !== prev.row ? Math.sin(Math.min(1, t) * Math.PI) * 18 : 0;
-    const y = rowY(row) + CELL / 2 - hopLift;
-    const color = curr.hit && Math.floor(time / 110) % 2 ? DANGER : hex(slot.board.color);
-    softShadow(g, x + 4, rowY(row) + CELL * 0.82, HOPPER_R * 2, HOPPER_R * 0.6);
-    ball(g, x, y, HOPPER_R, color);
-    const [bx, by] = { up: [0, -1], down: [0, 1], left: [-1, 0], right: [1, 0] }[curr.facing];
-    g.fillStyle(GOLD, 1).fillTriangle(x + bx * HOPPER_R * 1.5, y + by * HOPPER_R * 1.5, x + by * 8 + bx * HOPPER_R * 0.6, y - bx * 8 + by * HOPPER_R * 0.6, x - by * 8 + bx * HOPPER_R * 0.6, y + bx * 8 + by * HOPPER_R * 0.6);
-    g.fillStyle(INK, 1).fillCircle(x + bx * 6 - by * 9, y + by * 6 - 6 - bx * 3, 4).fillCircle(x + bx * 6 + by * 9, y + by * 6 - 6 + bx * 3, 4);
+    const lift = curr.row !== prev.row ? Math.sin(Math.min(1, t) * Math.PI) * 26 : 0;
+    const feet = rowY(row) + CELL * 0.86;
+    const cast = this.casts.get(slot.playerId)!;
+    cast.begin();
+    spot(g, x, feet, HOPPER_R * 2, hex(slot.board.color));
+    const lean = { up: 0, down: 0, left: -0.16, right: 0.16 }[curr.facing];
+    cast.put('me', crewFor(this.slots.indexOf(slot), hex(slot.board.color)), x, feet - lift, TALL, curr.hit ? { stretch: 0.36, tint: Math.floor(time / 110) % 2 ? DANGER : 0xffffff } : { lean, stretch: 1 + lift / 200 });
+    cast.end();
   }
 
   /** A lane and what's in it, at screen height `y` (its top). */

@@ -24,10 +24,10 @@ export interface Frame {
   count: number;
 }
 
-/** A new frame: every tile face down, the shell resting in the middle (that tile starts face up). */
+/** A new frame: every panel face down, the shell resting in the middle (that tile starts face up). */
 export function newFrame(): Frame {
   const middle = FRAME.x + FRAME.size / 2;
-  const f: Frame = { shell: { x: middle, y: middle, vx: 0, vy: 0 }, tilt: { x: 0, y: 0 }, flipped: new Array(GRID * GRID).fill(false), count: 0 };
+  const f: Frame = { shell: { x: middle, y: middle, tipX: 0, tipY: 0 }, tilt: { x: 0, y: 0 }, flipped: new Array(GRID * GRID).fill(false), count: 0 };
   flipUnder(f);
   return f;
 }
@@ -87,7 +87,8 @@ class TileTilt extends BoardsGame<Frame, TiltBoardState, TiltPlayerState, TiltRo
 
   protected hostState(f: Frame): TiltBoardState {
     const flipped = Array.from({ length: GRID }, (_, row) => f.flipped.slice(row * GRID, row * GRID + GRID).reduce((bits, up, col) => bits | (up ? 1 << col : 0), 0));
-    return { x: Math.round(f.shell.x), y: Math.round(f.shell.y), flipped };
+    const { x, y, tipX, tipY } = f.shell;
+    return { x: Math.round(x), y: Math.round(y), tipX: Math.round(tipX * 100) / 100, tipY: Math.round(tipY * 100) / 100, flipped };
   }
 
   protected playerState(f: Frame): TiltPlayerState {

@@ -37,13 +37,13 @@ function settled(steer: InstanceType<typeof Steer>) {
 describe('steering by turning the phone', () => {
   for (const lean of [0, 30, 50]) {
     it(`goes right when turned clockwise and left when turned anticlockwise, leaning back ${lean}°`, () => {
-      const right = new Steer(null);
+      const right = new Steer();
       hold(lean, 0);
       right.angle();
       hold(lean, 30);
       assert.ok(settled(right) > 0.4);
 
-      const left = new Steer(null);
+      const left = new Steer();
       hold(lean, 0);
       left.angle();
       hold(lean, -30);
@@ -52,11 +52,19 @@ describe('steering by turning the phone', () => {
   }
 
   it('goes the same way lying flat, tilted to the right', () => {
-    const steer = new Steer(null);
+    const steer = new Steer();
     motion.beta = motion.gamma = 0;
     motion.orientationAt = performance.now();
     steer.angle();
     motion.gamma = 12;
     assert.ok(settled(steer) > 0.4);
+  });
+
+  it('does nothing without the sensors: there is no other way to steer', () => {
+    const steer = new Steer();
+    motion.orientationAt = -10_000;
+    assert.equal(steer.sensors, false);
+    assert.equal(steer.angle(), 0);
+    assert.deepEqual(steer.tilt(), { x: 0, y: 0 });
   });
 });

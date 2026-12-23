@@ -4,7 +4,7 @@ import type { GameInfo } from '../protocol';
 export const LIGHT_TRAILS: GameInfo = {
   id: 'light-trails',
   name: 'Light Trails',
-  description: 'Everyone rides a light cycle that leaves a wall behind it. Swipe to turn. Hit any wall and you are out. Last one riding wins.',
+  description: 'Everyone rides a light cycle that leaves a wall behind it. Swipe to turn. You each have one boost a round: a second at nearly double speed. Hit any wall and you are out. Last one riding wins.',
   minPlayers: 1,
   maxPlayers: 8,
   modes: [{ id: 'standard', name: 'Standard', description: 'Last one riding wins; the walls close in after 50 seconds.' }],
@@ -17,6 +17,9 @@ export const ROUND_MS = 90_000;
 export const TICK_HZ = 14;
 export const GRID_W = 120;
 export const GRID_H = 68;
+/** One boost each a round: this much faster, for this many ticks (a second). */
+export const BOOST = 0.75;
+export const BOOST_TICKS = TICK_HZ;
 /** After this long, the walls close in a cell every SHRINK_EVERY_MS (on every side). */
 export const SHRINK_AT_MS = 50_000;
 export const SHRINK_EVERY_MS = 1_300;
@@ -58,6 +61,9 @@ export function startsFor(n: number): { x: number; y: number; dir: Dir }[] {
 
 // ---- Views ---------------------------------------------------------------------------------
 
+/** 'ready': not used yet. 'on': boosting. 'used': gone till the next round. */
+export type BoostState = 'ready' | 'on' | 'used';
+
 export interface RiderView {
   playerId: string;
   color: string;
@@ -65,6 +71,9 @@ export interface RiderView {
   trail: number[];
   dir: Dir;
   alive: boolean;
+  boost: BoostState;
+  /** While boosting: how much of the next cell it's earned (0 to 1), so the TV can move it smoothly. */
+  ahead: number;
 }
 
 export interface TrailsWorld {
@@ -75,9 +84,10 @@ export interface TrailsWorld {
 export interface TrailsPlayerState {
   dir: Dir;
   color: string;
+  boost: BoostState;
 }
 
 export type TrailsHostView = ArenaHostView<TrailsWorld>;
 export type TrailsPlayerView = ArenaPlayerView<TrailsPlayerState>;
 
-export type TrailsInput = { type: 'turn'; dir: Dir };
+export type TrailsInput = { type: 'turn'; dir: Dir } | { type: 'boost' };

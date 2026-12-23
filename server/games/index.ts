@@ -72,13 +72,16 @@ import { mazeMuncher } from './mazeMuncher';
 import { walkerRescue } from './walkerRescue';
 import { castleSiege } from './castleSiege';
 
+/** Games switched off for now: still in the code, but never on the wheel or in the lists. Copy Cat's too hard to copy. */
+const SWITCHED_OFF = [copyCat];
+
 /** Every mini game in the pack. Add new games here. WoochaWare can be turned off in the config. */
 export const GAMES: MiniGameDefinition[] = [
   wordleRace, tossUp, trivia, triviaQuest, pickEm, pickEmCoop, rackAttack, clueCrew, concentration, blockbusters, twentyOne, longestWord, pegDrop, mazeRace, starSplat, caveFlyer, stacker, tileTilt, tempestRun, helixDrop, skyHop, snowChase, roadHop, poppit, unblockCar, blackout, shortFuse, detour, minesweeper, pipeFlow, lightTrails, bumpRing, hexHeat, fruitRush, tubToss, skyJoust, keepGuard, blastGrid, tankYard, bubbleBrawl, gemRush, brickBash, castleCrush, strikeZone, curlUp, idolTower, inkRun, gizmoGoal, snatch, rockSolid, flagSignal, windUp, powerBeat, popChain, headBall, moonDrop, dodgeBox, barDash, ballCount, crowdSpot, faceFix, sketchIt, noteRush, copyCat, glideDrop, marbleRally, mazeMuncher, walkerRescue, castleSiege, twoDoors, pickyEater, seatingChart, lookalikes, roomSort, lineUp, lensLab, switchback, steppingStones,
   ...(config.woochaware ? [woochaware] : []),
   // Machine-local add-ons, if any (see ./addons).
   ...(await loadAddOns()),
-];
+].filter((g) => !SWITCHED_OFF.includes(g));
 
 export function findGame(id: string): MiniGameDefinition | undefined {
   // Games played away from the app aren't a slice of their own (each one the VIP lists is), so they're not in GAMES.
