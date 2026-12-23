@@ -26,6 +26,7 @@ import { POPPIT } from '../../shared/games/poppit';
 import { UNBLOCK_CAR } from '../../shared/games/unblockCar';
 import { BLACKOUT } from '../../shared/games/blackout';
 import { SHORT_FUSE } from '../../shared/games/shortFuse';
+import { DETOUR } from '../../shared/games/detour';
 import { MINESWEEPER } from '../../shared/games/minesweeper';
 import { PIPE_FLOW } from '../../shared/games/pipeFlow';
 import { LIGHT_TRAILS } from '../../shared/games/lightTrails';
@@ -100,6 +101,7 @@ import { createPoppit } from './games/poppit';
 import { createUnblockCar } from './games/unblockCar';
 import { createBlackout } from './games/blackout';
 import { createShortFuse } from './games/shortFuse';
+import { createDetour } from './games/detour';
 import { createMinesweeper } from './games/minesweeper';
 import { createPipeFlow } from './games/pipeFlow';
 import { createLightTrails } from './games/lightTrails';
@@ -195,6 +197,7 @@ const CONTROLLERS: Record<string, ControllerFactory> = {
   [UNBLOCK_CAR.id]: createUnblockCar,
   [BLACKOUT.id]: createBlackout,
   [SHORT_FUSE.id]: createShortFuse,
+  [DETOUR.id]: createDetour,
   [MINESWEEPER.id]: createMinesweeper,
   [PIPE_FLOW.id]: createPipeFlow,
   [LIGHT_TRAILS.id]: createLightTrails,
