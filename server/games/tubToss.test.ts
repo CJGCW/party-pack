@@ -23,6 +23,12 @@ function drop(t: Toss, who: number, tub: number, off = 0, ms = 1_000) {
   return t.slings[who].score - before;
 }
 
+/** Timers on Windows run slow: 60 a second is more like 46. (Undone when the mock timers are.) */
+function slowTimers() {
+  const timer = globalThis.setInterval;
+  globalThis.setInterval = ((fn: () => void, ms: number) => timer(fn, ms * 1.3)) as typeof setInterval;
+}
+
 describe('Tub Toss', () => {
   it('gives everyone their own tubs, and shares the gold ones', () => {
     for (let n = 1; n <= 8; n++) {
@@ -132,5 +138,32 @@ describe('Tub Toss', () => {
     assert.equal(host.phase, 'result');
     assert.ok(host.players[0].score > 5, `${host.players[0].score}`);
     assert.deepEqual([host.players[0].points, host.players[1].points, room[0].score], [1000, 0, 1000]);
+  });
+
+  it('flies balls by the clock, however slow the timer is', () => {
+    const at = (late: number) => {
+      const t = newToss(5, ids(8));
+      fire(t, 0, 0.3, 1, 0);
+      for (let ms = 0; ms < 600; ms += late) step(t, late / 1000, ms + late);
+      return t.balls[0];
+    };
+    const [good, bad] = [at(20), at(60)];
+    assert.ok(Math.hypot(good.x - bad.x, good.y - bad.y) < 8, `${Math.hypot(good.x - bad.x, good.y - bad.y)}`);
+
+    // And in a real round.
+    slowTimers();
+    const room: PlayerInfo[] = ids(1).map((id) => ({ id, name: id, color: '#fff', score: 0, connected: true, isVip: true }));
+    let host = {} as TossHostView;
+    const ctx: GameContext = { players: () => room, sendHost: (v) => (host = v as TossHostView), sendPlayer: () => {}, addScore: () => {}, finish: () => {}, showingQuestion: () => {} };
+    const game = tubToss.create(ctx, 'standard', { puzzles: 1 });
+    running.push(game);
+    game.start();
+    mock.timers.tick(READY_MS + 100);
+    game.onInput('p0', { type: 'fire', angle: 0, power: 1 });
+    mock.timers.tick(500);
+    game.syncHost();
+    // Half a second up: 1750 / 2 - 1500 / 8 = 687, give or take a tick of about 40.
+    const up = SLING_Y - host.world.balls[0].y;
+    assert.ok(Math.abs(up - 687) < 50, `up ${up}`);
   });
 });

@@ -31,6 +31,8 @@ import type { GameContext, MiniGame, MiniGameDefinition } from './MiniGame';
 const SCORE_MS = 7_000;
 /** The TV gets the ice every this many ticks. */
 const HOST_EVERY = 2;
+/** The most steps in one tick, so a stall is caught up a bit at a time. */
+const MOST_STEPS = TICK_HZ;
 const BOUNCE = 0.94;
 /** Slower than this is stopped. */
 const STILL = 4;
@@ -121,6 +123,9 @@ class CurlUp implements MiniGame {
   private gamePoints = new Map<string, number>();
   private phaseEndsAt = 0;
   private ticks = 0;
+  /** When the stone was thrown, and the steps taken since. */
+  private thrownAt = 0;
+  private steps = 0;
   private timer: NodeJS.Timeout | null = null;
   private ticker: NodeJS.Timeout | null = null;
 
@@ -175,15 +180,23 @@ class CurlUp implements MiniGame {
     this.ice.push(rock);
     this.moving = rock.id;
     this.ticks = 0;
+    this.thrownAt = Date.now();
+    this.steps = 0;
     this.syncAll();
     this.ticker = setInterval(() => this.tick(), 1000 / TICK_HZ);
   }
 
   private tick() {
-    const dt = 1 / TICK_HZ;
-    for (const k of slide(this.ice, dt)) this.knocks.push({ ...k, id: this.nextId++ });
-    this.ice = this.ice.filter((r) => !isOff(r));
-    const still = this.ice.every(isStill);
+    // By the clock, not by the tick: timers run late (on Windows, 60 a second is more like 46), and
+    // the phone, which slides the stone in real time, would hand it over long before it got to the TV.
+    const due = Math.min(MOST_STEPS, Math.floor(((Date.now() - this.thrownAt) * TICK_HZ) / 1000 + 1e-6) - this.steps);
+    let still = false;
+    for (let k = 0; k < due && !still; k++) {
+      this.steps++;
+      for (const knock of slide(this.ice, 1 / TICK_HZ)) this.knocks.push({ ...knock, id: this.nextId++ });
+      this.ice = this.ice.filter((r) => !isOff(r));
+      still = this.ice.every(isStill);
+    }
     if (still) this.ice = this.ice.filter((r) => r.x >= HOG_X);
     if (++this.ticks % HOST_EVERY === 0 || still) this.syncHost();
     if (still) this.stopped();

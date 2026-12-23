@@ -12,6 +12,12 @@ afterEach(() => {
   mock.timers.reset();
 });
 
+/** Timers on Windows run slow: 60 a second is more like 46. (Undone when the mock timers are.) */
+function slowTimers() {
+  const timer = globalThis.setInterval;
+  globalThis.setInterval = ((fn: () => void, ms: number) => timer(fn, ms * 1.3)) as typeof setInterval;
+}
+
 /** Slides until everything's stopped. */
 function settle(rocks: Rock[]) {
   let knocks = 0;
@@ -122,5 +128,16 @@ describe('Curl Up', () => {
     // Only whoever's turn it is can throw.
     g.game.onInput(g.host().players[1].id, { type: 'throw', y: 0, angle: 0, power: 1, curl: 0 });
     assert.equal(g.host().phase, 'aim');
+  });
+
+  it('slides stones by the clock, however slow the timer is', () => {
+    slowTimers();
+    const g = play(2);
+    g.game.onInput(g.host().players[0].id, { type: 'throw', y: 0, angle: 0, power: DRAW, curl: 0 });
+    mock.timers.tick(1_000);
+    g.game.syncHost();
+    const rock = thrown(1, 0, 0, 0, DRAW, 0);
+    for (let k = 0; k < 60; k++) slide([rock], 1 / 60);
+    assert.ok(Math.abs(g.host().ice[0].x - rock.x) < 16, `${g.host().ice[0].x}, not ${rock.x}`);
   });
 });

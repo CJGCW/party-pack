@@ -27,8 +27,10 @@ import {
 import { ArenaGame } from './arena';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
 
-/** Steps to a tick: enough that nothing jumps over a rim or through another ball. */
+/** Steps to a tick (more if it's late): enough that nothing jumps over a rim or through another ball. */
 const STEPS = 4;
+/** The most to move on by in one tick, in seconds. */
+const MOST_DT = 0.5;
 /** How lively balls are off each other, and off a rim. */
 const BOUNCE = 0.9;
 const RIM_BOUNCE = 0.55;
@@ -69,6 +71,8 @@ export interface Toss {
   balls: Ball[];
   events: TossEvent[];
   nextId: number;
+  /** How far into the round everything's been moved to, in ms. */
+  movedTo: number;
 }
 
 export function newToss(seed: number, playerIds: string[]): Toss {
@@ -83,6 +87,7 @@ export function newToss(seed: number, playerIds: string[]): Toss {
     balls: [],
     events: [],
     nextId: 1,
+    movedTo: 0,
   };
 }
 
@@ -131,9 +136,10 @@ function meet(t: Toss, b: Ball, tub: Tub) {
 
 /** Moves everything on by `dt` seconds, to `ms` into the round. */
 export function step(t: Toss, dt: number, ms: number) {
-  const h = dt / STEPS;
-  for (let k = 1; k <= STEPS; k++) {
-    const at = Math.max(0, ms - dt * 1000 * (1 - k / STEPS));
+  const steps = Math.max(STEPS, Math.ceil(dt * TICK_HZ * STEPS - 1e-6));
+  const h = dt / steps;
+  for (let k = 1; k <= steps; k++) {
+    const at = Math.max(0, ms - dt * 1000 * (1 - k / steps));
     for (const tub of t.tubs) {
       [tub.wasX, tub.wasY] = [tub.x, tub.y];
       Object.assign(tub, tubAt(t.seed, tub, t.slings.length, at));
@@ -182,8 +188,11 @@ class TubToss extends ArenaGame<Toss, TossWorld, TossPlayerState> {
     return newToss(seed, playerIds);
   }
 
-  protected stepWorld(t: Toss, dt: number, roundMs: number) {
-    step(t, dt, roundMs);
+  protected stepWorld(t: Toss, _dt: number, roundMs: number) {
+    // By the clock, as the tubs are: timers run late (on Windows, 30 a second is more like 25), and
+    // the balls would fly slower than they should. A long stall is skipped, not caught up.
+    step(t, Math.min(MOST_DT, (roundMs - t.movedTo) / 1000), roundMs);
+    t.movedTo = roundMs;
     return [];
   }
 
