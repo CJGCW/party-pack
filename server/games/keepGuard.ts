@@ -26,7 +26,7 @@ import {
 } from '../../shared/games/keepGuard';
 import { ArenaGame } from './arena';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
-import { seededRandom } from './spiralShot/board';
+import { seededRandom } from './random';
 
 /** Balls move in this many small steps a tick, so a fast one can't skip through a brick. */
 const SUBSTEPS = 3;

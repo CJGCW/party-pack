@@ -1,6 +1,6 @@
 import { MAX_RATE, METRES_PER_ENERGY, WALK_MS, WIND_MS, WIND_UP, windEnergy, type WindAim, type WindBoardState, type WindInput, type WindPlayerState } from '../../shared/games/windUp';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
-import { seededRandom } from './spiralShot/board';
+import { seededRandom } from './random';
 import { VolleyGame } from './volleys';
 
 export interface Toy {

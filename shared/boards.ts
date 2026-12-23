@@ -53,7 +53,7 @@ export interface BoardView<S> {
   state: S;
 }
 
-/** `R` is anything the whole round shares (e.g. Spiral Shot's track). */
+/** `R` is anything the whole round shares (e.g. a track). */
 export interface BoardsHostView<S, R = null> {
   phase: BoardsPhase;
   puzzleNumber: number;

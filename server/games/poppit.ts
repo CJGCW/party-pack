@@ -19,7 +19,7 @@ import {
 } from '../../shared/games/poppit';
 import { BoardsGame } from './boards';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
-import { seededRandom } from './spiralShot/board';
+import { seededRandom } from './random';
 
 /** A balloon takes its neighbour's colour this often (so there are bunches to find). */
 const CLUMPING = 0.42;

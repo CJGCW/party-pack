@@ -15,7 +15,7 @@ import {
 } from '../../shared/games/gemRush';
 import { BoardsGame } from './boards';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
-import { seededRandom } from './spiralShot/board';
+import { seededRandom } from './random';
 
 export interface Gems {
   /** New gems falling in, and shuffles: the same sequence for everyone. */

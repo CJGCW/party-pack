@@ -25,7 +25,7 @@ import {
 } from '../../shared/games/mazeMuncher';
 import { BoardsGame } from './boards';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
-import { seededRandom } from './spiralShot/board';
+import { seededRandom } from './random';
 
 const START = findIn('P');
 const HOME = findIn('G');

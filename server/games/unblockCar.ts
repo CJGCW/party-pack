@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { ROUND_MS, UNBLOCK_CAR, slide, solvePoints, solved, type Lot, type UnblockInput, type UnblockState } from '../../shared/games/unblockCar';
 import { BoardsGame } from './boards';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
-import { seededRandom } from './spiralShot/board';
+import { seededRandom } from './random';
 
 /** The puzzle bank (made by scripts/makeUnblockPuzzles.ts): lots with the fewest slides each takes. */
 export const PUZZLES: { lot: Lot; moves: number }[] = JSON.parse(readFileSync(join(import.meta.dirname, 'unblockCar', 'puzzles.json'), 'utf8'));

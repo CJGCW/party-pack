@@ -8,7 +8,6 @@ import { TWENTY_ONE } from '../../shared/games/twentyOne';
 import { LONGEST_WORD } from '../../shared/games/longestWord';
 import { MAZE_RACE } from '../../shared/games/mazeRace';
 import { PEG_DROP } from '../../shared/games/pegDrop';
-import { SPIRAL_SHOT } from '../../shared/games/spiralShot';
 import { STAR_SPLAT } from '../../shared/games/starSplat';
 import { CAVE_FLYER } from '../../shared/games/caveFlyer';
 import { STACKER } from '../../shared/games/stacker';
@@ -81,7 +80,6 @@ import { LobbyScene } from './scenes/LobbyScene';
 import { LongestWordScene } from './scenes/LongestWordScene';
 import { MazeRaceScene } from './scenes/MazeRaceScene';
 import { PegDropScene } from './scenes/PegDropScene';
-import { SpiralShotScene } from './scenes/SpiralShotScene';
 import { StarSplatScene } from './scenes/StarSplatScene';
 import { CritterScene } from './scenes/CritterScene';
 import { TWO_DOORS, PICKY_EATER, SEATING_CHART, LOOKALIKES, ROOM_SORT, LINE_UP, LENS_LAB, SWITCHBACK, STEPPING_STONES } from '../../shared/games/critterGames';
@@ -171,7 +169,6 @@ const GAME_SCENES: Record<string, string> = {
   [LONGEST_WORD.id]: LongestWordScene.KEY,
   [PEG_DROP.id]: PegDropScene.KEY,
   [MAZE_RACE.id]: MazeRaceScene.KEY,
-  [SPIRAL_SHOT.id]: SpiralShotScene.KEY,
   [STAR_SPLAT.id]: StarSplatScene.KEY,
   [TWO_DOORS.id]: CritterScene.KEY,
   [PICKY_EATER.id]: CritterScene.KEY,
@@ -273,7 +270,6 @@ game.scene.add(RackAttackScene.KEY, RackAttackScene, false);
 game.scene.add(LongestWordScene.KEY, LongestWordScene, false);
 game.scene.add(PegDropScene.KEY, PegDropScene, false);
 game.scene.add(MazeRaceScene.KEY, MazeRaceScene, false);
-game.scene.add(SpiralShotScene.KEY, SpiralShotScene, false);
 game.scene.add(StarSplatScene.KEY, StarSplatScene, false);
 game.scene.add(CritterScene.KEY, CritterScene, false);
 game.scene.add(CaveFlyerScene.KEY, CaveFlyerScene, false);

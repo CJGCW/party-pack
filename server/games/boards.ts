@@ -42,7 +42,7 @@ interface Entry<B> {
  * them and sends the views; a game says how its boards are made, step, take input and look.
  *
  * `B` is a board, `S` what the TV gets of one, `P` what its player's phone gets, `R` anything the
- * whole round shares (e.g. Spiral Shot's track).
+ * whole round shares (e.g. a track).
  */
 export abstract class BoardsGame<B, S, P, R = null> implements MiniGame {
   protected phase: BoardsPhase = 'ready';

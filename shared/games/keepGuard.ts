@@ -41,7 +41,7 @@ export const MAX_BALL_SPEED = 720;
 export const BALL_TIMES = [0, 15_000, 30_000, 45_000, 60_000];
 /** A caught ball stays on the shield this long at most, then it goes anyway. */
 export const CATCH_HOLD_MS = 3_000;
-/** Full steering is this far round (radians), as on Spiral Shot. */
+/** Full steering is this far round (radians). */
 export const STEER_FULL = 1.1;
 
 /** Where keep `i` of `n` sits on the rim (its angle from the centre). Two face each other left and right. */

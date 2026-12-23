@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
 import type { PlayerInfo } from '../../shared/protocol';
-import { CEILING_EVERY_MS, DEAD_ROW, SHOT_SPEED, START_ROWS, TICK_HZ, cellCenter, rowLength, type BubbleHostView } from '../../shared/games/bubbleBrawl';
+import { CLEAR_GARBAGE, DEAD_ROW, MATCH, MAX_AIM, SHOT_SPEED, TICK_HZ, ceilingEvery, cellCenter, flightOf, neighbours, packGrid, unpackGrid, type BubbleHostView } from '../../shared/games/bubbleBrawl';
 import { READY_MS } from './boards';
-import { bubbleBrawl, fireShot, newBubbles, stepBubbles, type Bubbles } from './bubbleBrawl';
+import { aimAt, bubbleBrawl, fireShot, newBubbles, stepBubbles, type Bubbles } from './bubbleBrawl';
+import { levelGrid, levelSize, loose } from './bubbleLevels';
 import type { GameContext, MiniGame } from './MiniGame';
 
-const DT = 1 / TICK_HZ;
 const running: MiniGame[] = [];
 beforeEach(() => mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'] }));
 afterEach(() => {
@@ -24,7 +24,7 @@ function empty(): Bubbles {
 /** Runs a board until its shot lands; returns what dropped. */
 function land(b: Bubbles, ms = 1000) {
   let dropped = 0;
-  for (let i = 0; i < 60 && b.shot; i++) dropped += stepBubbles(b, DT, ms).dropped;
+  for (let i = 0; i < 90 && b.shot; i++) dropped += stepBubbles(b, ms).garbage;
   assert.equal(b.shot, null, 'landed');
   return dropped;
 }
@@ -35,8 +35,68 @@ describe('Bubble Brawl', () => {
     const b = newBubbles(42);
     assert.deepEqual(a.grid, b.grid);
     assert.deepEqual([a.current, a.next], [b.current, b.next]);
-    assert.ok(a.grid.slice(0, START_ROWS).every((row, r) => row.length === rowLength(r) && row.every((c) => c >= 0)));
-    assert.ok(a.grid.slice(START_ROWS).every((row) => row.every((c) => c < 0)));
+  });
+
+  it('levels hang together, fit well above the line, start with something to pop, and get bigger', () => {
+    for (const seed of [1, 42, 977, 123_456]) {
+      for (let level = 1; level <= 16; level++) {
+        const grid = levelGrid(seed, level, DEAD_ROW + 2);
+        assert.deepEqual(grid, levelGrid(seed, level, DEAD_ROW + 2));
+        const cells = grid.flatMap((row, r) => row.flatMap((c, i) => (c >= 0 ? [[r, i, c]] : [])));
+        assert.ok(cells.length >= 14, `${seed}/${level}: ${cells.length}`);
+        assert.ok(Math.max(...cells.map(([r]) => r)) < levelSize(level).rows);
+        assert.equal(loose(grid).length, 0);
+        assert.ok(new Set(cells.map(([, , c]) => c)).size <= levelSize(level).colors);
+        // Pairs to add a third to.
+        const pairs = cells.filter(([r, i, c]) => neighbours(r, i).some(([nr, ni]) => grid[nr]?.[ni] === c)).length;
+        assert.ok(pairs >= cells.length / 3, `${seed}/${level}: ${pairs} of ${cells.length} have a match beside them`);
+        assert.deepEqual(unpackGrid(packGrid(grid), grid.length), grid);
+      }
+    }
+    assert.ok(levelSize(1).colors < levelSize(5).colors && levelSize(1).rows < levelSize(6).rows);
+  });
+
+  it('a shot goes exactly where the aiming line says, off the walls too', () => {
+    for (let aim = -MAX_AIM; aim <= MAX_AIM; aim += 0.09) {
+      const b = newBubbles(8);
+      const { cell } = flightOf(b.grid, 0, aim);
+      const was = b.grid.map((row) => [...row]);
+      aimAt(b, aim);
+      b.current = 4;
+      fireShot(b);
+      const popped = b.popped;
+      land(b);
+      if (!cell) assert.fail('it always lands');
+      assert.equal(was[cell[0]][cell[1]], -1);
+      if (b.popped === popped) assert.equal(b.grid[cell[0]][cell[1]], 4);
+      else assert.ok(b.popped >= MATCH);
+    }
+  });
+
+  it('tapping FIRE goes by the aim just before the tap, so a nudge doesn’t spoil it', () => {
+    const b = newBubbles(8);
+    aimAt(b, 0.4);
+    for (let i = 0; i < 5; i++) stepBubbles(b, 100);
+    aimAt(b, 0.55);
+    fireShot(b);
+    assert.ok(Math.abs(Math.atan2(b.shot!.vx, -b.shot!.vy) - 0.4) < 1e-9);
+  });
+
+  it('clearing the board brings the next level, the ceiling back up, and garbage for a rival', () => {
+    const b = empty();
+    b.grid[0][3] = 2;
+    b.grid[0][4] = 2;
+    b.drops = 3;
+    const at = cellCenter(1, 3, 3);
+    b.shot = { x: at.x, y: at.y + 40, vx: 0, vy: -SHOT_SPEED, color: 2 };
+    assert.equal(land(b), CLEAR_GARBAGE);
+    assert.equal(b.level, 2);
+    assert.equal(b.drops, 0);
+    assert.deepEqual(b.grid, levelGrid(b.seed, 2, DEAD_ROW + 2));
+    const colors = new Set(b.grid.flat());
+    assert.ok(colors.has(b.current) && colors.has(b.next), 'bubbles that match something');
+    for (let i = 0; i <= (ceilingEvery(0) / 1000) * TICK_HZ; i++) stepBubbles(b, 1000);
+    assert.equal(b.drops, 1);
   });
 
   it('three of a colour pop, and what hangs from them drops', () => {
@@ -72,11 +132,16 @@ describe('Bubble Brawl', () => {
     const before = b.grid.flat().filter((c) => c >= 0).length;
     fireShot(b);
     land(b);
+    assert.equal(b.level, 1);
     assert.equal(b.incoming, 0);
-    assert.ok(b.grid.flat().filter((c) => c >= 0).length >= before + 5 - b.popped);
+    assert.ok(b.grid.flat().filter((c) => c >= 0).length >= before + 1 + 5 - b.burst.length / 4);
     const lowest = Math.max(...b.grid.map((row, r) => (row.some((c) => c >= 0) ? r : -1)));
-    const { lost } = stepBubbles(b, DT, (DEAD_ROW - lowest) * CEILING_EVERY_MS);
-    assert.ok(lost);
+    let ticks = 0;
+    while (!stepBubbles(b, 0).lost) ticks++;
+    assert.equal(b.drops, DEAD_ROW - lowest);
+    // Late in the round it comes down faster.
+    assert.ok(ceilingEvery(110_000) < ceilingEvery(50_000) && ceilingEvery(50_000) < ceilingEvery(0));
+    assert.ok(ticks / TICK_HZ > 30);
   });
 
   it('garbage goes round the rivals still in; the last one standing ends the round', () => {

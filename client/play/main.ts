@@ -12,7 +12,6 @@ import { TWENTY_ONE } from '../../shared/games/twentyOne';
 import { LONGEST_WORD } from '../../shared/games/longestWord';
 import { MAZE_RACE } from '../../shared/games/mazeRace';
 import { PEG_DROP } from '../../shared/games/pegDrop';
-import { SPIRAL_SHOT } from '../../shared/games/spiralShot';
 import { STAR_SPLAT } from '../../shared/games/starSplat';
 import { CAVE_FLYER } from '../../shared/games/caveFlyer';
 import { STACKER } from '../../shared/games/stacker';
@@ -89,7 +88,6 @@ import { createTwentyOne } from './games/twentyOne';
 import { createLongestWord } from './games/longestWord';
 import { createMazeRace } from './games/mazeRace';
 import { createPegDrop } from './games/pegDrop';
-import { createSpiralShot } from './games/spiralShot';
 import { createStarSplat } from './games/starSplat';
 import { createCaveFlyer } from './games/caveFlyer';
 import { createStacker } from './games/stacker';
@@ -187,7 +185,6 @@ const CONTROLLERS: Record<string, ControllerFactory> = {
   [LONGEST_WORD.id]: createLongestWord,
   [PEG_DROP.id]: createPegDrop,
   [MAZE_RACE.id]: createMazeRace,
-  [SPIRAL_SHOT.id]: createSpiralShot,
   [STAR_SPLAT.id]: createStarSplat,
   [CAVE_FLYER.id]: createCaveFlyer,
   [STACKER.id]: createStacker,
@@ -531,7 +528,7 @@ function renderLobby() {
     h('h2', {}, "You're in!"),
   ];
   // After a refresh the permission has to be asked for again, from a tap (WoochaWare and Peg Drop use it).
-  if (needsMotionPermission() && room!.games.some((g) => [WOOCHAWARE.id, PEG_DROP.id, SPIRAL_SHOT.id, TILE_TILT.id, TEMPEST_RUN.id, HELIX_DROP.id, SKY_HOP.id, SNOW_CHASE.id, BUMP_RING.id, HEX_HEAT.id, FRUIT_RUSH.id, SKY_JOUST.id, KEEP_GUARD.id, BUBBLE_BRAWL.id, BRICK_BASH.id, CASTLE_CRUSH.id, TANK_YARD.id, HEAD_BALL.id, MOON_DROP.id, BALL_COUNT.id, COPY_CAT.id, GLIDE_DROP.id, MARBLE_RALLY.id].includes(g.id))) {
+  if (needsMotionPermission() && room!.games.some((g) => [WOOCHAWARE.id, PEG_DROP.id, TILE_TILT.id, TEMPEST_RUN.id, HELIX_DROP.id, SKY_HOP.id, SNOW_CHASE.id, BUMP_RING.id, HEX_HEAT.id, FRUIT_RUSH.id, SKY_JOUST.id, KEEP_GUARD.id, BUBBLE_BRAWL.id, BRICK_BASH.id, CASTLE_CRUSH.id, TANK_YARD.id, HEAD_BALL.id, MOON_DROP.id, BALL_COUNT.id, COPY_CAT.id, GLIDE_DROP.id, MARBLE_RALLY.id].includes(g.id))) {
     children.push(
       h(
         'button',

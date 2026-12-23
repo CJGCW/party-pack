@@ -27,7 +27,7 @@ import {
 } from '../../shared/games/brickBash';
 import { BoardsGame } from './boards';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
-import { seededRandom } from './spiralShot/board';
+import { seededRandom } from './random';
 
 /** The ball moves in this many small steps a tick, so it can't pass through a brick. */
 const SUBSTEPS = 4;

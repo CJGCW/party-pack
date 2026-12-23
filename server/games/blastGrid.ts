@@ -25,7 +25,7 @@ import {
 } from '../../shared/games/blastGrid';
 import { ArenaGame } from './arena';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
-import { seededRandom } from './spiralShot/board';
+import { seededRandom } from './random';
 
 type PowerUp = 'b' | 'f' | 's';
 const DIRS: [number, number][] = [

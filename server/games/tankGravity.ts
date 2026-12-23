@@ -21,7 +21,7 @@ import {
 } from '../../shared/games/tankGravity';
 import type { GameContext, MiniGame } from './MiniGame';
 import { Recorder } from './recorder';
-import { seededRandom } from './spiralShot/board';
+import { seededRandom } from './random';
 import { VolleyGame } from './volleys';
 
 const STEP = 1 / 120;

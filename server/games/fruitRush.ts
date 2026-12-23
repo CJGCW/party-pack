@@ -20,7 +20,7 @@ import {
 import type { TiltInput } from '../../shared/games/tileTilt';
 import { ArenaGame } from './arena';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
-import { seededRandom } from './spiralShot/board';
+import { seededRandom } from './random';
 
 export interface Picker {
   playerId: string;

@@ -15,7 +15,7 @@ import {
 import { BoardsGame } from './boards';
 import { createMineTurns } from './mineTurns';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
-import { seededRandom } from './spiralShot/board';
+import { seededRandom } from './random';
 
 export interface Minefield {
   mines: boolean[];

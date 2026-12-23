@@ -24,7 +24,7 @@ export interface SteerPadOptions<P> extends SteerOptions {
   /** What to say when a run ends (e.g. "Crashed at 32s"). */
   ended?: (v: BoardsPlayerView<P>) => string;
   /** Big buttons under the dial, each sending its `input` the moment it's pressed (e.g. flap). */
-  actions?: { label: string; input: unknown; release?: unknown }[];
+  actions?: { label: string; input: unknown; release?: unknown; /** Not the main one: a quieter colour. */ quiet?: boolean }[];
   /** Colours for the ball in the middle of the dial and the next one (e.g. bubbles); else it's the player's colour. */
   balls?: (v: BoardsPlayerView<P>) => { current: string; next: string } | null;
 }
@@ -47,7 +47,7 @@ export function createSteerPad<P>(root: HTMLElement, send: (input: unknown) => v
   const permissionBtn = h('button', { class: 'secondary', type: 'button' }, 'Turn on motion steering') as HTMLButtonElement;
   const recentreBtn = h('button', { class: 'secondary', type: 'button' }, 'Recentre') as HTMLButtonElement;
   const actionBtns = (options.actions ?? []).map((a) => {
-    const btn = h('button', { class: 'sp-action', type: 'button' }, a.label) as HTMLButtonElement;
+    const btn = h('button', { class: a.quiet ? 'sp-action secondary' : 'sp-action', type: 'button' }, a.label) as HTMLButtonElement;
     // On press, not on click, so it lands the instant the finger does.
     let held = false;
     btn.addEventListener('pointerdown', (e) => {
