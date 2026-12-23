@@ -1,4 +1,4 @@
-import { FACE_FIX, FACES, FIX_MS, REVEAL_MS, clampFace, facesFor, matchScore, type Face, type FixAim, type FixBoardState, type FixInput, type FixPlayerState } from '../../shared/games/faceFix';
+import { FACE_FIX, FACES, FIX_MS, PASS, REVEAL_MS, matchScore, plainFace, readFace, targetFor, type Face, type FixAim, type FixBoardState, type FixInput, type FixPlayerState } from '../../shared/games/faceFix';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
 import { VolleyGame } from './volleys';
 
@@ -27,17 +27,18 @@ class FaceFix extends VolleyGame<Fixer, FixBoardState, FixPlayerState, FixAim, {
 
   protected readAim(raw: unknown): FixAim | null {
     const input = raw as FixInput;
-    if ((input.type !== 'aim' && input.type !== 'fire') || typeof input.face !== 'object' || !input.face) return null;
-    return { face: clampFace(input.face) };
+    if ((input.type !== 'aim' && input.type !== 'fire') || !input.face) return null;
+    const face = readFace(input.face);
+    return face && { face };
   }
 
   protected shoot(shots: { board: Fixer; aim: FixAim }[]) {
-    const { target, start } = facesFor(this.seed, this.volleyIndex);
+    const target = targetFor(this.seed, this.volleyIndex);
     for (const { board, aim } of shots) {
-      // Not touched at all: it's the scrambled face as it started.
-      board.face = aim.face ?? start;
+      board.face = aim.face ?? plainFace();
       board.match = matchScore(board.face, target);
-      board.points += board.match;
+      // Not close enough doesn't count.
+      if (board.match >= PASS) board.points += board.match;
     }
     return REVEAL_MS;
   }
@@ -52,7 +53,7 @@ class FaceFix extends VolleyGame<Fixer, FixBoardState, FixPlayerState, FixAim, {
   }
 
   protected playerState(f: Fixer): FixPlayerState {
-    return { start: facesFor(this.seed, this.volleyIndex).start, face: this.volleyIndex, match: this.phase === 'aim' ? null : f.match };
+    return { face: this.volleyIndex, match: this.phase === 'aim' ? null : f.match };
   }
 
   protected roundState() {

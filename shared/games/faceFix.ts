@@ -3,93 +3,146 @@ import type { VolleyHostView, VolleyPlayerView } from '../volleys';
 
 export const FACE_FIX: GameInfo = {
   id: 'face-fix',
-  name: 'Face Fix',
-  description: 'The TV shows a face. Yours is all wrong: drag the eyes, nose and mouth into place and stretch the face to match, then lock it in. Closest match wins. Three faces a round.',
+  name: "Fix Yo' Ball",
+  description: "The TV shows Ball the cat pulling a face. Grab him on your phone and pull his eyebrows, cheeks, nose and mouth about until he matches, then lock it in. Closest match wins. Three faces a round.",
   minPlayers: 1,
   maxPlayers: 8,
   modes: [{ id: 'standard', name: 'Standard', description: 'Three faces a round; closest matches win.' }],
 };
 
-// A volleys game (see shared/volleys.ts): each volley's a face to copy. A face is a few numbers
-// (all as shares of the face's own size, so they can be compared): the target comes from the
-// seed, and so does everyone's scrambled start.
+// A volleys game (see shared/volleys.ts): each volley's a face to copy. A face is made of rubber:
+// there are six places to grab, and pulling one drags the skin around it along. So a face is how
+// far each place has been pulled. The target comes from the seed; everyone starts with none pulled.
+// The face is Ball's, a tabby cat, drawn in client/faceArt.ts. (The game was called Face Fix, and
+// the code still calls it that.)
 
 export const FACES = 3;
-export const FIX_MS = 35_000;
-export const REVEAL_MS = 5_000;
+/** The TV shows the plain face, then pulls it into shape: this long each. */
+export const PLAIN_MS = 1_000;
+export const MORPH_MS = 1_700;
+/** Half a minute, once there's something to copy. */
+export const FIX_MS = 30_000 + PLAIN_MS + MORPH_MS;
+export const REVEAL_MS = 6_000;
+/** A match below this doesn't count. */
+export const PASS = 50;
 
-export interface Face {
-  /** The face's width and height (0.6 to 1.4 of normal). */
-  w: number;
-  h: number;
-  /** The eyes: how high (-0.5 top to 0.5 bottom) and how far apart (0.1 to 0.7 of the width). */
-  eyeY: number;
-  eyeGap: number;
-  noseY: number;
-  mouthY: number;
-  /** The mouth's width (0.15 to 0.8 of the face's). */
-  mouthW: number;
+/** Pulls this near to where a part started, across or down, snap to it: so a nose can be pulled dead straight, and a perfect match is possible. */
+export const SNAP = 0.035;
+
+export type Point = [number, number];
+
+export interface Grip {
+  name: string;
+  /** Where it is. The middle of the face is (0, 0), its edge is about 1 away, and y goes down. */
+  at: Point;
+  /** How far it can be pulled each way: left, right, up, down. */
+  reach: [number, number, number, number];
+  /** How much of the skin around it comes along. */
+  skin: number;
 }
 
-/** What each number can be. */
-export const RANGES: Record<keyof Face, [number, number]> = {
-  w: [0.6, 1.4],
-  h: [0.6, 1.4],
-  eyeY: [-0.45, 0.1],
-  eyeGap: [0.15, 0.7],
-  noseY: [-0.2, 0.3],
-  mouthY: [0.1, 0.45],
-  mouthW: [0.15, 0.8],
-};
+/** Eyebrows and cheeks pull further out than in; the nose and mouth, about the same each way. */
+export const GRIPS: Grip[] = [
+  { name: 'left eyebrow', at: [-0.4, -0.42], reach: [0.26, 0.06, 0.29, 0.12], skin: 0.25 },
+  { name: 'right eyebrow', at: [0.4, -0.42], reach: [0.06, 0.26, 0.29, 0.12], skin: 0.25 },
+  { name: 'left cheek', at: [-0.68, 0.24], reach: [0.39, 0.09, 0.21, 0.33], skin: 0.32 },
+  { name: 'right cheek', at: [0.68, 0.24], reach: [0.09, 0.39, 0.21, 0.33], skin: 0.32 },
+  { name: 'nose', at: [0, 0.14], reach: [0.22, 0.22, 0.3, 0.2], skin: 0.22 },
+  { name: 'mouth', at: [0, 0.6], reach: [0.26, 0.26, 0.19, 0.21], skin: 0.3 },
+];
+
+/** How far each grip's been pulled, in the same order. */
+export type Face = Point[];
+
+export const plainFace = (): Face => GRIPS.map(() => [0, 0]);
 
 const rand = (seed: number) => {
   let s = seed >>> 0 || 1;
   return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32);
 };
 
-function randomFace(random: () => number): Face {
-  const f = {} as Face;
-  for (const [k, [lo, hi]] of Object.entries(RANGES) as [keyof Face, [number, number]][]) f[k] = lo + random() * (hi - lo);
-  // Keep the parts in a sensible order down the face.
-  f.noseY = Math.max(f.noseY, f.eyeY + 0.12);
-  f.mouthY = Math.max(f.mouthY, f.noseY + 0.12);
-  return f;
-}
-
-/** Face number `n`'s target, and the scrambled face everyone starts from. */
-export function facesFor(seed: number, n: number) {
-  const random = rand(seed + n * 15_485_863);
-  return { target: randomFace(random), start: randomFace(random) };
-}
-
-export const clampFace = (f: Face): Face =>
-  Object.fromEntries((Object.entries(RANGES) as [keyof Face, [number, number]][]).map(([k, [lo, hi]]) => [k, Math.max(lo, Math.min(hi, Number.isFinite(f[k]) ? f[k] : lo))])) as unknown as Face;
-
-/** How close a face is to the target: 100 spot on, down to 0, by the average difference (as a share of each range). */
-export function matchScore(f: Face, target: Face) {
-  const keys = Object.keys(RANGES) as (keyof Face)[];
-  const off = keys.reduce((n, k) => n + Math.abs(f[k] - target[k]) / (RANGES[k][1] - RANGES[k][0]), 0) / keys.length;
-  return Math.max(0, Math.round(100 * (1 - off * 3)));
-}
-
-/** Where a face's parts go, drawn at (cx, cy) with a normal face `size` across. */
-export function faceGeometry(f: Face, cx: number, cy: number, size: number) {
-  const rx = (size / 2) * f.w;
-  const ry = (size / 2) * 1.25 * f.h;
-  return {
-    rx,
-    ry,
-    eyeR: size * 0.06,
-    eyes: [
-      { x: cx - f.eyeGap * rx, y: cy + f.eyeY * ry },
-      { x: cx + f.eyeGap * rx, y: cy + f.eyeY * ry },
-    ],
-    nose: { x: cx, y: cy + f.noseY * ry },
-    mouth: { x: cx, y: cy + f.mouthY * ry, w: f.mouthW * rx * 2 },
+/**
+ * Every face there is to copy. They're the same on both sides, and what's pulled is pulled as far
+ * as it goes: eyebrows to a corner; cheeks to a corner, or left alone; the nose up, down or left
+ * alone; and the mouth up or down.
+ */
+const TARGETS: Face[] = (() => {
+  const all: Face[] = [];
+  const corners = (i: number): Point[] => {
+    const [, out, up, down] = GRIPS[i].reach;
+    const back = GRIPS[i].reach[0];
+    return [[out, -up], [out, down], [-back, -up], [-back, down]];
   };
+  const pair = ([x, y]: Point): Point[] => [[0 - x, y], [x, y]];
+  for (const brow of corners(1))
+    for (const cheek of [[0, 0] as Point, ...corners(3)])
+      for (const nose of [0, -GRIPS[4].reach[2], GRIPS[4].reach[3]])
+        for (const mouth of [-GRIPS[5].reach[2], GRIPS[5].reach[3]]) {
+          const face: Face = [...pair(brow), ...pair(cheek), [0, nose], [0, mouth]];
+          if (!folds(face)) all.push(face);
+        }
+  return all;
+})();
+
+/** Face number `n`'s target. A round's faces are all different. */
+export function targetFor(seed: number, n: number): Face {
+  const random = rand(seed);
+  const left = TARGETS.map((_, i) => i);
+  let at = 0;
+  for (let i = 0; i <= n; i++) [at] = left.splice(Math.floor(random() * left.length), 1);
+  return TARGETS[at];
+}
+
+/** A grip's pull, kept within its reach. */
+export function clampPull(i: number, [x, y]: Point): Point {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return [0, 0];
+  const [l, r, u, d] = GRIPS[i].reach;
+  const snap = (v: number) => (Math.abs(v) < SNAP ? 0 : v);
+  return [snap(Math.max(-l, Math.min(r, x))), snap(Math.max(-u, Math.min(d, y)))];
+}
+
+/** A face from a phone's input, or null if it isn't one. */
+export function readFace(raw: unknown): Face | null {
+  if (!Array.isArray(raw) || raw.length !== GRIPS.length || !raw.every((p) => Array.isArray(p) && p.length === 2)) return null;
+  return raw.map((p, i) => clampPull(i, [Number(p[0]), Number(p[1])]));
+}
+
+/** How close a face is to the target: 100 spot on, and a point off for every 0.03 it's out, all six added up. A face nobody's touched is 0. */
+export function matchScore(face: Face, target: Face) {
+  if (face.every(([x, y]) => !x && !y)) return 0;
+  const off = target.reduce((sum, [x, y], i) => sum + Math.hypot(face[i][0] - x, face[i][1] - y), 0);
+  return Math.max(0, Math.round(100 - off / 0.03));
+}
+
+/** Where a spot on the plain face ends up once the face has been pulled. */
+export function stretch(face: Face, x: number, y: number): Point {
+  let [dx, dy] = [0, 0];
+  for (let i = 0; i < GRIPS.length; i++) {
+    const [px, py] = face[i];
+    if (!px && !py) continue;
+    const { at, skin } = GRIPS[i];
+    const pull = Math.exp(-((x - at[0]) ** 2 + (y - at[1]) ** 2) / (2 * skin * skin));
+    dx += px * pull;
+    dy += py * pull;
+  }
+  return [x + dx, y + dy];
+}
+
+/** Whether the skin's folded over itself anywhere on the face, which would hide things. */
+export function folds(face: Face) {
+  const step = 0.02;
+  for (let y = -0.8; y <= 1; y += 0.1)
+    for (let x = -0.8; x <= 0.8; x += 0.1) {
+      const [a, b] = stretch(face, x, y);
+      const [ax, ay] = stretch(face, x + step, y);
+      const [bx, by] = stretch(face, x, y + step);
+      if ((ax - a) * (by - b) - (ay - b) * (bx - a) < 0.05 * step * step) return true;
+    }
+  return false;
 }
 
 export interface FixAim {
+  /** Null until they've touched it. */
   face: Face | null;
 }
 
@@ -101,7 +154,6 @@ export interface FixBoardState {
 }
 
 export interface FixPlayerState {
-  start: Face;
   face: number;
   match: number | null;
 }

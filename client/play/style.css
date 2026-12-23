@@ -1121,12 +1121,35 @@ body.gave-up #app { opacity: 0.4; pointer-events: none; filter: grayscale(0.5); 
 .bc-guess { display: flex; align-items: center; justify-content: center; gap: 18px; }
 .bc-number { font-size: 3rem; font-weight: 800; min-width: 2.2em; text-align: center; }
 
-/* ---------- Face Fix ---------- */
+/* ---------- Fix Yo' Ball ---------- */
 
-.ff-board { min-height: 40dvh; }
-.ff-row { display: flex; align-items: center; gap: 12px; font-weight: 700; }
-.ff-row span { width: 4.5em; }
-.ff-slider { flex: 1; accent-color: var(--accent); }
+.cs-top { display: flex; align-items: center; gap: 14px; }
+.cs-poster { flex: none; width: clamp(92px, 16dvh, 150px); padding: 4px 6px 6px; border-radius: 6px; background: #f3dfb0; border: 3px solid #8a5a34; color: #5a3416; text-align: center; font-weight: 700; font-size: 17px; line-height: 1.1; rotate: -2deg; }
+.cs-poster svg { display: block; width: 100%; overflow: visible; }
+.cs-side { flex: 1; min-width: 0; }
+.cs-clock { display: flex; align-items: baseline; justify-content: space-between; font-weight: 700; }
+.cs-secs { font-size: 54px; line-height: 1; font-variant-numeric: tabular-nums; }
+.cs-count { font-size: 19px; color: var(--accent); }
+.cs-bar { height: 14px; margin-top: 6px; border-radius: 7px; background: #140f2e; overflow: hidden; }
+.cs-bar i { display: block; height: 100%; border-radius: 7px; background: #4cd37a; }
+.cs-low .cs-secs { color: var(--danger); }
+.cs-low .cs-bar i { background: var(--danger); }
+.cs .po-canvas { border-radius: 16px; }
+.ff-board { flex: 1; min-height: 46dvh; position: relative; overflow: hidden; border-radius: 16px; background: radial-gradient(circle at 50% 45%, #6a57c4, #2a2160 72%); }
+.ff-canvas { position: absolute; inset: 0; touch-action: none; }
+.ff-buttons button { padding: 16px 6px; }
+.ff-again { background: var(--panel-light); color: #fff; }
+.ff-tada { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 20; }
+.ff-tada:empty { display: none; }
+.ff-big { position: absolute; left: 50%; bottom: -8px; height: 52%; translate: -50% 0; transform-origin: 50% 100%; animation: ff-up 0.6s cubic-bezier(0.3, 1.5, 0.5, 1) both, ff-wiggle 0.52s 0.6s ease-in-out 5 alternate; }
+.ff-bit { position: absolute; top: -90px; animation: ff-fall 2.6s linear both; }
+@keyframes ff-up { from { transform: translateY(110%); } }
+@keyframes ff-wiggle { from { rotate: -5deg; } to { rotate: 5deg; } }
+@keyframes ff-fall { to { transform: translateY(calc(100vh + 200px)) rotate(var(--spin)); } }
+@media (prefers-reduced-motion: reduce) { .ff-bit { display: none; } .ff-big { animation: none; } }
+.ff-pair { display: flex; gap: 12px; justify-content: center; }
+.ff-pair figure { flex: 1; margin: 0; max-width: 260px; border-radius: 14px; background: radial-gradient(circle at 50% 45%, #6a57c4, #2a2160 72%); }
+.ff-pair figcaption { padding: 0 0 8px; font-size: 17px; font-weight: 700; }
 
 /* ---------- Sketch It ---------- */
 

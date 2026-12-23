@@ -300,14 +300,16 @@ function delay(period: number, clock: number, offset: number) {
 export interface ArtOptions {
   /** Seconds on a steady clock (e.g. performance.now() / 1000), so idle animations don't jump when redrawn. */
   clock?: number;
+  /** False to leave out the shadow at its feet, for something that draws its own. */
+  shadow?: boolean;
 }
 
 /** Each one keeps its own rhythm, so a crowd doesn't move in step. */
 const rhythm = (t: Traits) => ((t[0] + 1) * 7 + (t[1] + 1) * 13 + (t[2] + 1) * 17 + (t[3] + 1) * 23) * 0.37;
 
-function stand(below: string, above: string, bob: string, topStyle = '') {
+function stand(below: string, above: string, bob: string, topStyle = '', shadow = true) {
   return (
-    `<g transform="translate(0 1) scale(.94)"><ellipse cx="0" cy="50" rx="27" ry="4.5" fill="#140f2e" opacity=".32"/>` +
+    `<g transform="translate(0 1) scale(.94)">${shadow ? '<ellipse cx="0" cy="50" rx="27" ry="4.5" fill="#140f2e" opacity=".32"/>' : ''}` +
     `<g class="cw-hop"><g class="cw-bob" style="${bob}">${below}` +
     // Everything above the feet, so springs can carry the body down and up with them.
     `<g class="cw-top"${topStyle}>${above}</g></g></g></g>`
@@ -315,7 +317,7 @@ function stand(below: string, above: string, bob: string, topStyle = '') {
 }
 
 /** A Wumble: shape, hat, eyes, feet. A -1 trait is left plain. */
-export function wumbleSvg(t: Traits, { clock = 0 }: ArtOptions = {}) {
+export function wumbleSvg(t: Traits, { clock = 0, shadow = true }: ArtOptions = {}) {
   const [shape, hatI, eyesI, feetI] = t;
   const fit = BODIES[shape] ?? PLAIN;
   const seed = rhythm(t);
@@ -331,11 +333,12 @@ export function wumbleSvg(t: Traits, { clock = 0 }: ArtOptions = {}) {
       `<g class="cw-hat" style="${delay(PERIODS.hat, clock, seed * 1.3)}"><g transform="translate(0 ${hatI === 4 ? fit.horns[1] : fit.hat})">${hat(hatI, fit.horns[0])}</g></g>`,
     delay(PERIODS.bob, clock, seed),
     feetI === 2 ? ` style="${boing}"` : '',
+    shadow,
   );
 }
 
 /** A robot cousin: colour, chest mark, what's on top, what's underneath. */
-export function botSvg(t: Traits, { clock = 0 }: ArtOptions = {}) {
+export function botSvg(t: Traits, { clock = 0, shadow = true }: ArtOptions = {}) {
   const [colour, mark, topI, baseI] = t;
   const seed = rhythm(t);
   return stand(
@@ -349,6 +352,8 @@ export function botSvg(t: Traits, { clock = 0 }: ArtOptions = {}) {
       `<rect x="-18" y="-.5" width="36" height="26.5" rx="6" fill="${CREAM}" ${bink(1.8)}/><path transform="translate(0 12.7)" d="${MARKS[mark]}" fill="${BOT_LINE}"/>` +
       `<g fill="${BOT_LINE}" opacity=".55"><circle cx="-23" cy="3" r="1.5"/><circle cx="23" cy="3" r="1.5"/><circle cx="-23" cy="23.5" r="1.5"/><circle cx="23" cy="23.5" r="1.5"/></g>`,
     delay(PERIODS.bob, clock, seed),
+    '',
+    shadow,
   );
 }
 
@@ -356,7 +361,7 @@ export function botSvg(t: Traits, { clock = 0 }: ArtOptions = {}) {
 export const STANDALONE_BOX = 112;
 
 /** A whole SVG file of one of them, `px` across and still, for the TV to load as a texture. */
-export function standaloneSvg(kind: 'w' | 'b', t: Traits, px: number) {
+export function standaloneSvg(kind: 'w' | 'b', t: Traits, px: number, options: ArtOptions = {}) {
   const half = STANDALONE_BOX / 2;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="${-half} ${-half} ${STANDALONE_BOX} ${STANDALONE_BOX}"><defs>${artDefs()}</defs>${kind === 'w' ? wumbleSvg(t) : botSvg(t)}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${px}" height="${px}" viewBox="${-half} ${-half} ${STANDALONE_BOX} ${STANDALONE_BOX}"><defs>${artDefs()}</defs>${kind === 'w' ? wumbleSvg(t, options) : botSvg(t, options)}</svg>`;
 }

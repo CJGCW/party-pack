@@ -45,7 +45,7 @@ export abstract class VolleyScene<S> extends Phaser.Scene {
   /** When this volley's shots started playing (performance.now()). */
   protected flyStartedAt = 0;
   private hud!: GameHud;
-  private boardLayer!: Phaser.GameObjects.Container;
+  protected boardLayer!: Phaser.GameObjects.Container;
   protected overlay!: Phaser.GameObjects.Container;
 
   /** Draws what doesn't change all round (scenery), once a round. */

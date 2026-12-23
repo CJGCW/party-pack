@@ -1,115 +1,120 @@
 import Phaser from 'phaser';
-import { playerCard } from '../art';
-import { addHudBar } from '../hud';
-import { EYES, FIELD_H, FIELD_W, FINDS, HAT_COLORS, HAT_KINDS, MOUTHS, PERSON_R, SKINS, findFor, personAt, type Find, type Person, type SpotHostView } from '../../../shared/games/crowdSpot';
-import { serverNow } from '../../clock';
-import { listen, net } from '../net';
-import { showRoundScores } from '../roundScores';
-import { COLORS, HEIGHT, WIDTH, addBackdrop, burstConfetti, hex, text } from '../theme';
+import type { BoardView } from '../../../shared/boards';
+import { standaloneSvg } from '../../../shared/critterArt';
+import type { Traits } from '../../../shared/critters';
+import { MOST_MS, crowdFor, clockAt, type SpotState } from '../../../shared/games/crowdSpot';
+import { BoardsScene, type BoardSlot } from '../boardsScene';
+import { burst, popText } from '../fx';
+import { COLORS, hex, text } from '../theme';
 
-/** Draws one of the crowd at (x, y), radius r. */
-export function drawPerson(g: Phaser.GameObjects.Graphics, p: Person, x: number, y: number, r: number) {
-  g.fillStyle(0x140f2e, 1).fillCircle(x, y, r + 3);
-  g.fillStyle(hex(SKINS[p.skin]), 1).fillCircle(x, y, r);
-  const hat = hex(HAT_COLORS[p.hatColor]);
-  const kind = HAT_KINDS[p.hat];
-  if (kind === 'cap') g.fillStyle(hat, 1).fillEllipse(x, y - r * 0.65, r * 1.6, r * 0.8).fillRect(x, y - r * 0.55, r * 0.95, r * 0.18);
-  else if (kind === 'top') g.fillStyle(hat, 1).fillRect(x - r * 0.55, y - r * 1.55, r * 1.1, r * 0.95).fillRect(x - r * 0.85, y - r * 0.68, r * 1.7, r * 0.18);
-  else if (kind === 'bow') g.fillStyle(hat, 1).fillTriangle(x + r * 0.35, y - r * 0.75, x + r * 0.95, y - r * 1.05, x + r * 0.95, y - r * 0.45).fillTriangle(x + r * 0.35, y - r * 0.75, x - r * 0.25, y - r * 1.05, x - r * 0.25, y - r * 0.45);
-  const eyes = EYES[p.eyes];
-  if (eyes === 'dots') g.fillStyle(0x140f2e, 1).fillCircle(x - r * 0.33, y - r * 0.05, r * 0.12).fillCircle(x + r * 0.33, y - r * 0.05, r * 0.12);
-  else if (eyes === 'glasses') {
-    g.lineStyle(r * 0.09, 0x140f2e, 1).strokeCircle(x - r * 0.33, y - r * 0.05, r * 0.22).strokeCircle(x + r * 0.33, y - r * 0.05, r * 0.22);
-    g.fillStyle(0x140f2e, 1).fillCircle(x - r * 0.33, y - r * 0.05, r * 0.07).fillCircle(x + r * 0.33, y - r * 0.05, r * 0.07);
-  } else g.fillStyle(0x140f2e, 1).fillRoundedRect(x - r * 0.62, y - r * 0.2, r * 1.24, r * 0.3, r * 0.1);
-  const mouth = MOUTHS[p.mouth];
-  if (mouth === 'smile') g.lineStyle(r * 0.09, 0x140f2e, 1).beginPath().arc(x, y + r * 0.2, r * 0.32, 0.2, Math.PI - 0.2).strokePath();
-  else if (mouth === 'o') g.fillStyle(0x140f2e, 1).fillCircle(x, y + r * 0.45, r * 0.13);
-  else g.fillStyle(0x140f2e, 1).fillRect(x - r * 0.3, y + r * 0.42, r * 0.6, r * 0.08);
+const W = 420;
+const H = 560;
+const POSTER = { x: W / 2, y: 272, w: 270, h: 350 };
+const LOW_MS = 5_000;
+
+type Slot = BoardSlot<SpotState, SpotState>;
+interface Poster {
+  paper: Phaser.GameObjects.Container;
+  secs: Phaser.GameObjects.Text;
+  shown: string;
 }
 
-/** The TV during Crowd Spot: the crowd, big, drifting; what to find; and who's found them. */
-export class CrowdSpotScene extends Phaser.Scene {
+/** The TV during Crowd Spot: a wanted poster for each player (whoever they're looking for), their clock, and how many they've found. */
+export class CrowdSpotScene extends BoardsScene<SpotState> {
   static readonly KEY = 'crowd-spot';
-  private view: SpotHostView | null = null;
-  private find: Find | null = null;
-  private findKey = '';
-  private field!: Phaser.GameObjects.Container;
-  private g!: Phaser.GameObjects.Graphics;
-  private headerText!: Phaser.GameObjects.Text;
-  private promptText!: Phaser.GameObjects.Text;
-  private timerText!: Phaser.GameObjects.Text;
-  private list!: Phaser.GameObjects.Container;
-  private overlay!: Phaser.GameObjects.Container;
-  private phaseKey = '';
-  private phaseEndsAt = 0;
+  protected readonly title = 'CROWD SPOT';
+  protected readonly scoring = 'best' as const;
+  protected readonly boardW = W;
+  protected readonly boardH = H;
+  protected endedBanner = "TIME'S UP!";
+  private posters = new Map<string, Poster>();
+  private asked = new Set<string>();
+  /** performance.now() at the start of the round, as of the last update. */
+  private startedAt = 0;
 
   constructor() {
     super(CrowdSpotScene.KEY);
   }
 
-  create() {
-    this.view = null;
-    this.findKey = this.phaseKey = '';
-    addBackdrop(this);
-    addHudBar(this);
-    text(this, 60, 70, 'CROWD SPOT', 54, COLORS.accent, { fontStyle: '700' }).setOrigin(0, 0.5);
-    this.headerText = text(this, WIDTH / 2, 70, '', 36);
-    this.timerText = text(this, WIDTH - 120, 70, '', 64, COLORS.text, { fontStyle: '700' });
-    this.promptText = text(this, WIDTH / 2, 150, '', 46, COLORS.accent, { fontStyle: '700' });
-    const scale = Math.min((WIDTH - 80) / FIELD_W, 720 / FIELD_H);
-    this.field = this.add.container((WIDTH - FIELD_W * scale) / 2, 190).setScale(scale);
-    const back = this.add.graphics().fillStyle(0x2a2160, 1).fillRoundedRect(0, 0, FIELD_W, FIELD_H, 24);
-    this.g = this.add.graphics();
-    this.field.add([back, this.g]);
-    const clip = this.make.graphics({}, false).fillStyle(0xffffff).fillRect(this.field.x, this.field.y, FIELD_W * scale, FIELD_H * scale);
-    this.field.setMask(clip.createGeometryMask());
-    this.list = this.add.container(0, 0);
-    this.overlay = this.add.container(0, 0).setDepth(50);
-    listen(this, 'gameView', (v: SpotHostView) => this.applyView(v));
-    if (net.gameView) this.applyView(net.gameView as SpotHostView);
+  protected setup() {
+    this.posters.clear();
   }
 
-  private applyView(v: SpotHostView) {
-    this.view = v;
-    this.phaseEndsAt = performance.now() + v.msLeft;
-    const key = `${v.seed}|${v.round.find}`;
-    if (key !== this.findKey) {
-      this.findKey = key;
-      this.find = findFor(v.seed, v.round.find);
-    }
-    this.headerText.setText(`Round ${v.puzzleNumber} of ${v.totalPuzzles} · Find ${v.volley} of ${FINDS}`);
-    this.promptText.setText(v.phase === 'aim' || v.phase === 'fly' ? (this.find?.prompt ?? '') : '');
-    const pk = `${v.puzzleNumber}|${v.volley}|${v.phase}`;
-    if (pk !== this.phaseKey) {
-      this.phaseKey = pk;
-      this.overlay.removeAll(true);
-      if (v.phase === 'result') burstConfetti(this, WIDTH / 2, 360, 60);
-      if (v.phase === 'gameEnd') showRoundScores(this, this.overlay, v.boards.map((b) => ({ name: b.name, color: b.color, points: v.gamePoints[b.playerId] ?? 0 })));
-    }
-    this.list.removeAll(true);
-    const w = Math.min(230, (WIDTH - 120) / Math.max(1, v.boards.length));
-    v.boards.forEach((b, i) => {
-      const x = WIDTH / 2 + (i - (v.boards.length - 1) / 2) * w;
-      const y = HEIGHT - 60;
-      const s = b.state;
-      this.list.add(playerCard(this, x, y, w - 14, 80, s.found ? 0x2f6e45 : s.lockedMs > 0 ? 0x6e2f3a : 0x2c2366, hex(b.color)));
-      this.list.add(text(this, x, y - 16, b.name, 26, b.color, { fontStyle: '700' }));
-      this.list.add(text(this, x, y + 18, s.found ? `${((s.foundMs ?? 0) / 1000).toFixed(1)}s` : v.phase === 'result' || v.phase === 'gameEnd' ? `+${b.points}` : `${b.boardScore}`, 24, COLORS.text, { fontStyle: '700' }));
-    });
+  protected snapshot(board: BoardView<SpotState>) {
+    this.startedAt = performance.now() - this.view!.roundMs;
+    return board.state;
   }
 
-  update(time: number) {
-    const v = this.view;
-    const g = this.g.clear();
-    if (!v || !this.find || (v.phase !== 'aim' && v.phase !== 'fly')) return;
-    const secs = Math.max(0, Math.ceil((this.phaseEndsAt - performance.now()) / 1000));
-    this.timerText.setText(v.phase === 'aim' ? String(secs) : '');
-    const ms = v.phase === 'aim' ? serverNow() - v.round.startedAt : 20_000;
-    this.find.people.forEach((p, i) => {
-      const at = personAt(p, ms);
-      drawPerson(g, p, at.x, at.y, PERSON_R);
-      if (v.round.answer === i) g.lineStyle(8, 0xffd166, 0.6 + 0.4 * Math.sin(time / 100)).strokeCircle(at.x, at.y, PERSON_R + 16);
+  protected statusText(board: BoardView<SpotState>) {
+    return `${board.boardScore} found`;
+  }
+
+  protected resultTitle(board: BoardView<SpotState>) {
+    return { title: `FOUND ${board.boardScore}`, good: board.place === 1 && board.boardScore > 0 };
+  }
+
+  protected drawStatic(slot: Slot, g: Phaser.GameObjects.Graphics) {
+    // A brick wall.
+    for (let row = 0; row * 40 < H; row++) {
+      for (let x = row % 2 ? -45 : 0; x < W; x += 90) g.fillStyle((x + row * 7) % 4 ? 0x33296f : 0x3a2f7c, 1).fillRoundedRect(x + 3, row * 40 + 3, 84, 34, 5);
+    }
+    const paper = this.add.container(POSTER.x, POSTER.y).setAngle(-2);
+    const secs = text(this, W / 2, 492, '', 58, COLORS.text, { fontStyle: '700', stroke: '#140f2e', strokeThickness: 8 });
+    slot.container.add([paper, secs]);
+    this.posters.set(slot.playerId, { paper, secs, shown: '' });
+  }
+
+  /** Calls `then` with a robot's picture once it's ready. */
+  private withArt(t: Traits, then: (key: string) => void) {
+    const key = `cs-b-${t.join('_')}`;
+    if (this.textures.exists(key)) return then(key);
+    this.textures.once(Phaser.Textures.Events.ADD_KEY + key, () => this.sys.isActive() && then(key));
+    if (this.asked.has(key)) return;
+    this.asked.add(key);
+    this.textures.addBase64(key, `data:image/svg+xml;base64,${btoa(standaloneSvg('b', t, 384, { shadow: false }))}`);
+  }
+
+  private pinUp(p: Poster, found: number) {
+    const id = `${this.view!.seed}|${found}`;
+    if (p.shown === id) return;
+    const first = !p.shown;
+    p.shown = id;
+    const { w, h } = POSTER;
+    p.paper.removeAll(true);
+    const sheet = this.add.graphics();
+    sheet.fillStyle(0x140f2e, 0.4).fillRoundedRect(-w / 2 + 6, -h / 2 + 9, w, h, 8);
+    sheet.fillStyle(0xf3dfb0, 1).fillRoundedRect(-w / 2, -h / 2, w, h, 8).lineStyle(6, 0x8a5a34, 1).strokeRoundedRect(-w / 2, -h / 2, w, h, 8);
+    p.paper.add([sheet, text(this, 0, -h / 2 + 42, 'WANTED', 52, '#5a3416', { fontStyle: '700' })]);
+    this.withArt(crowdFor(this.view!.seed, found).cast[0], (key) => {
+      if (p.shown === id && p.paper.active) p.paper.add(this.add.image(0, 28, key).setDisplaySize(270, 270));
     });
+    if (first) return;
+    this.tweens.killTweensOf(p.paper);
+    p.paper.setScale(1.35).setAlpha(0);
+    this.tweens.add({ targets: p.paper, scale: 1, alpha: 1, duration: 260, ease: 'Back.easeOut' });
+  }
+
+  protected onSnapshot(slot: Slot, prev: SpotState, next: SpotState) {
+    const at = this.screenOf(slot, W / 2, 440);
+    if (next.found > prev.found) {
+      burst(this, at.x, at.y, hex('#4cd37a'), 24);
+      popText(this, at.x, at.y, '+5', '#4cd37a', 44);
+      // A wrong tap moves the clock's start on too, but with less on it than there'd have been.
+    } else if (next.from > prev.from && clockAt(prev, next.from) - next.left > 1_000) popText(this, at.x, at.y, '−10', COLORS.danger, 44);
+  }
+
+  protected drawBoard(slot: Slot, g: Phaser.GameObjects.Graphics, _t: number, time: number) {
+    const p = this.posters.get(slot.playerId);
+    if (!p || !slot.curr || !this.view) return;
+    const s = slot.curr.snap;
+    this.pinUp(p, s.found);
+    const over = slot.board.endedAtMs !== null || this.view.phase === 'result';
+    const left = over ? 0 : clockAt(s, this.view.phase === 'play' ? performance.now() - this.startedAt : 0);
+    const low = left <= LOW_MS;
+    p.secs.setText(String(Math.ceil(left / 1000))).setColor(low ? COLORS.danger : COLORS.text);
+    p.secs.setScale(low && left > 0 ? 1 + 0.08 * Math.sin(time / 90) : 1);
+    g.fillStyle(0x140f2e, 1).fillRoundedRect(30, 526, W - 60, 18, 9);
+    const w = ((W - 60) * left) / MOST_MS;
+    if (w > 1) g.fillStyle(low ? hex(COLORS.danger) : 0x4cd37a, 1).fillRoundedRect(30, 526, w, 18, Math.min(9, w / 2));
   }
 }

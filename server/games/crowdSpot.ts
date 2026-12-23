@@ -1,92 +1,71 @@
-import {
-  CROWD_SPOT,
-  FIND_MS,
-  FINDS,
-  REVEAL_MS,
-  WRONG_MS,
-  findFor,
-  personUnder,
-  type SpotAim,
-  type SpotBoardState,
-  type SpotInput,
-  type SpotPlayerState,
-  type SpotRound,
-} from '../../shared/games/crowdSpot';
+import { CROWD_SPOT, FOUND_MS, MOST_MS, PAUSE_MS, ROUND_MS, START_MS, WRONG_MS, clockAt, crowdFor, type SpotInput, type SpotState } from '../../shared/games/crowdSpot';
+import { BoardsGame } from './boards';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
-import { VolleyGame } from './volleys';
 
-export interface Spotter {
-  points: number;
-  wrong: number;
-  lockedUntil: number;
+interface Spotter extends SpotState {
+  answer: number;
+  people: number;
+  /** The ones they've wrongly tapped in this crowd. */
+  wrong: Set<number>;
 }
 
-/** A find's points: 100 for finding them, up to 100 more for being quick. */
-export const findPoints = (ms: number | null) => (ms === null ? 0 : 100 + Math.round(100 * Math.max(0, 1 - ms / FIND_MS)));
-
-class CrowdSpot extends VolleyGame<Spotter, SpotBoardState, SpotPlayerState, SpotAim, SpotRound> {
-  private startedAt = 0;
-
+class CrowdSpot extends BoardsGame<Spotter, SpotState, SpotState> {
   constructor(ctx: GameContext, totalPuzzles: number) {
-    super(ctx, totalPuzzles, { volleys: FINDS, aimMs: FIND_MS, freshAims: true });
+    super(ctx, totalPuzzles, { roundMs: ROUND_MS, scoring: 'best', tickHz: 10, hostEveryTicks: 3 });
   }
 
-  protected newBoard(): Spotter {
-    return { points: 0, wrong: 0, lockedUntil: 0 };
+  protected newBoard(seed: number): Spotter {
+    const s: Spotter = { found: 0, left: START_MS, from: 0, answer: 0, people: 0, wrong: new Set() };
+    this.nextCrowd(s, seed);
+    return s;
   }
 
-  protected beforeVolley(s: Spotter) {
-    this.startedAt = Date.now();
-    s.wrong = 0;
-    s.lockedUntil = 0;
+  private nextCrowd(s: Spotter, seed: number) {
+    const crowd = crowdFor(seed, s.found);
+    s.answer = crowd.answer;
+    s.people = crowd.people.length;
+    s.wrong.clear();
   }
 
-  protected defaultAim(): SpotAim {
-    return { foundMs: null };
-  }
-
-  /** Only the server's judgement of a tap locks a player in (see onInput). */
-  protected readAim(raw: unknown): SpotAim | null {
-    const input = raw as { type: string; foundMs: number };
-    return input.type === 'fire' && Number.isFinite(input.foundMs) ? { foundMs: input.foundMs } : null;
-  }
-
-  /** A tap: the right person locks you in; anyone else locks you out for a moment. */
-  onInput(playerId: string, raw: unknown) {
+  protected boardInput(s: Spotter, raw: unknown): 'ended' | boolean {
     const input = raw as SpotInput;
-    const e = this.entries.get(playerId);
-    if (this.phase !== 'aim' || input?.type !== 'tap' || !e || e.locked || ![input.x, input.y, input.ms].every(Number.isFinite)) return;
-    const now = Date.now();
-    if (now < e.board.lockedUntil) return;
-    // The phone says when it was tapped (on the server's clock); it can't be later than now.
-    const ms = Math.max(0, Math.min(now - this.startedAt, input.ms));
-    const find = findFor(this.seed, this.volleyIndex);
-    if (personUnder(find, input.x, input.y, ms) === find.answer) return super.onInput(playerId, { type: 'fire', foundMs: ms });
-    e.board.wrong++;
-    e.board.lockedUntil = now + WRONG_MS;
-    this.syncPlayer(playerId);
-    this.syncHost();
+    const now = this.roundMs();
+    // Not until the crowd's there, and only for the crowd they're on.
+    if (this.phase !== 'play' || input.type !== 'tap' || input.crowd !== s.found || now < s.from) return false;
+    if (!Number.isInteger(input.who) || input.who < 0 || input.who >= s.people || s.wrong.has(input.who)) return false;
+    const left = clockAt(s, now);
+    if (left <= 0) return 'ended';
+    if (input.who === s.answer) {
+      s.found++;
+      s.left = Math.min(MOST_MS, left + FOUND_MS);
+      s.from = now + PAUSE_MS;
+      this.nextCrowd(s, this.seed);
+      return true;
+    }
+    s.wrong.add(input.who);
+    s.left = left - WRONG_MS;
+    s.from = now;
+    if (s.left > 0) return true;
+    s.left = 0;
+    return 'ended';
   }
 
-  protected shoot(shots: { board: Spotter; aim: SpotAim }[]) {
-    for (const { board, aim } of shots) board.points += findPoints(aim.foundMs);
-    return REVEAL_MS;
+  protected stepBoard(s: Spotter, _dt: number, roundMs: number) {
+    if (clockAt(s, roundMs) > 0) return false;
+    s.left = 0;
+    return true;
   }
 
   protected boardScore(s: Spotter) {
-    return s.points;
+    return s.found;
   }
 
-  protected hostState(s: Spotter, aim: SpotAim): SpotBoardState {
-    return { found: aim.foundMs !== null, foundMs: aim.foundMs, wrong: s.wrong, lockedMs: Math.max(0, s.lockedUntil - Date.now()) };
+  protected hostState({ found, left, from }: Spotter): SpotState {
+    return { found, left, from };
   }
 
-  protected playerState(s: Spotter, aim: SpotAim): SpotPlayerState {
-    return { ...this.hostState(s, aim), ...this.roundState() };
-  }
-
-  protected roundState(): SpotRound {
-    return { startedAt: this.startedAt, find: this.volleyIndex, answer: this.phase === 'aim' ? null : findFor(this.seed, this.volleyIndex).answer };
+  protected playerState(s: Spotter): SpotState {
+    return this.hostState(s);
   }
 }
 
