@@ -33,6 +33,7 @@ import { LIGHT_TRAILS } from '../../shared/games/lightTrails';
 import { BUMP_RING } from '../../shared/games/bumpRing';
 import { HEX_HEAT } from '../../shared/games/hexHeat';
 import { FRUIT_RUSH } from '../../shared/games/fruitRush';
+import { TUB_TOSS } from '../../shared/games/tubToss';
 import { SKY_JOUST } from '../../shared/games/skyJoust';
 import { KEEP_GUARD } from '../../shared/games/keepGuard';
 import { BLAST_GRID } from '../../shared/games/blastGrid';
@@ -108,6 +109,7 @@ import { createLightTrails } from './games/lightTrails';
 import { createBumpRing } from './games/bumpRing';
 import { createHexHeat } from './games/hexHeat';
 import { createFruitRush } from './games/fruitRush';
+import { createTubToss } from './games/tubToss';
 import { createSkyJoust } from './games/skyJoust';
 import { createKeepGuard } from './games/keepGuard';
 import { createBlastGrid } from './games/blastGrid';
@@ -204,6 +206,7 @@ const CONTROLLERS: Record<string, ControllerFactory> = {
   [BUMP_RING.id]: createBumpRing,
   [HEX_HEAT.id]: createHexHeat,
   [FRUIT_RUSH.id]: createFruitRush,
+  [TUB_TOSS.id]: createTubToss,
   [SKY_JOUST.id]: createSkyJoust,
   [KEEP_GUARD.id]: createKeepGuard,
   [BLAST_GRID.id]: createBlastGrid,
