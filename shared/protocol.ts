@@ -219,7 +219,8 @@ export interface RoomState {
   settings: SessionSettings;
   /** Present while a multi-round session is running. */
   /** `totalRounds` is null for a session with no set length (MiniGameDefinition.endlessSession). */
-  session: { round: number; totalRounds: number | null } | null;
+  /** `paused`: the VIP's paused it, so the next round won't start till they resume; `holding`: it's waiting for that now. */
+  session: { round: number; totalRounds: number | null; paused: boolean; holding: boolean } | null;
   /** Present during the 'choosing' phase. */
   wheelChoice: WheelChoiceState | null;
   /** Present during the 'spinning' phase. */
@@ -249,6 +250,8 @@ export interface ClientToServerEvents {
   'room:startGame': (req: { gameId: string; modeId?: string; microgameId?: string }, ack: Ack) => void;
   /** Host screen or VIP phone abandons the current game or session. */
   'room:backToLobby': () => void;
+  /** VIP (or host): pause the session, so the next round doesn't start until it's resumed (or resume it). */
+  'room:pause': (req: { paused: boolean }, ack: Ack) => void;
   /** Mini-game specific input from a phone. */
   'game:input': (input: unknown) => void;
   /** Clock sync: the server's time (ms since the epoch), for timing games (see client/play/clock.ts). */

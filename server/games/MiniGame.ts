@@ -9,6 +9,11 @@ export interface GameContext {
   addScore(playerId: string, points: number): void;
   /** Ends the game and returns everyone to the lobby. */
   finish(): void;
+  /**
+   * Says who won and lost the round outright, instead of it being worked out from the points
+   * (e.g. a game played away from the app where everyone lost). Call it before finish().
+   */
+  setRoundResult?(result: RoundResult): void;
   /** Games played after rounds: this was the session's last round, whatever was left of it. */
   endSession?(): void;
   /**

@@ -1,10 +1,10 @@
-import type { ExternalInput, ExternalPlayerView } from '../../../shared/games/external';
+import type { ExternalInput, ExternalOutcome, ExternalPlayerView } from '../../../shared/games/external';
 import { h } from '../dom';
 import type { Controller } from '../main';
 
 /**
  * A game played away from the app: what to play and for how long. The VIP taps We're finished,
- * then taps who won (any number, or nobody) and Done.
+ * then taps who won and Done (everyone else lost), or Everyone won, Everyone lost or Draw.
  */
 export function createExternal(root: HTMLElement, send: (input: unknown) => void): Controller {
   let view: ExternalPlayerView | null = null;
@@ -24,7 +24,12 @@ export function createExternal(root: HTMLElement, send: (input: unknown) => void
   const playersEl = h('div', { class: 'ext-players' });
   const doneBtn = h('button', { class: 'ext-finish', type: 'button' }) as HTMLButtonElement;
   const backBtn = h('button', { class: 'secondary', type: 'button' }, 'Back') as HTMLButtonElement;
-  const pickingEl = h('div', { class: 'center ext' }, pickTitle, pickNote, playersEl, doneBtn, backBtn);
+  const allWonBtn = h('button', { class: 'ext-outcome', type: 'button' }, 'Everyone won') as HTMLButtonElement;
+  const allLostBtn = h('button', { class: 'ext-outcome', type: 'button' }, 'Everyone lost') as HTMLButtonElement;
+  const drawBtn = h('button', { class: 'ext-outcome', type: 'button' }, 'Draw') as HTMLButtonElement;
+  const outcomesEl = h('div', { class: 'ext-outcomes' }, allWonBtn, allLostBtn, drawBtn);
+  const outcomeNote = h('p', { class: 'muted' }, 'Or, for everyone at once:');
+  const pickingEl = h('div', { class: 'center ext' }, pickTitle, pickNote, playersEl, doneBtn, outcomeNote, outcomesEl, backBtn);
   root.append(playingEl, pickingEl);
 
   finishBtn.addEventListener('click', () => {
@@ -43,12 +48,16 @@ export function createExternal(root: HTMLElement, send: (input: unknown) => void
     else winners.add(id);
     render();
   });
-  doneBtn.addEventListener('click', () => {
-    if (sent) return;
+  const finish = (outcome: ExternalOutcome) => {
+    if (sent || (outcome === 'winners' && !winners.size)) return;
     sent = true;
-    send({ type: 'finish', winners: [...winners] } satisfies ExternalInput);
+    send({ type: 'finish', outcome, winners: outcome === 'winners' ? [...winners] : [] } satisfies ExternalInput);
     render();
-  });
+  };
+  doneBtn.addEventListener('click', () => finish('winners'));
+  allWonBtn.addEventListener('click', () => finish('all-won'));
+  allLostBtn.addEventListener('click', () => finish('all-lost'));
+  drawBtn.addEventListener('click', () => finish('draw'));
 
   function render() {
     if (!view) return;
@@ -56,14 +65,14 @@ export function createExternal(root: HTMLElement, send: (input: unknown) => void
     nameEl.textContent = v.name;
     finishBtn.hidden = !v.isVip;
     noteEl.textContent = v.isVip
-      ? "Play it away from the app. When you're done, tap the button below and pick who won."
-      : `Play it away from the app. When you're done, ${v.vipName} marks it finished and picks who won.`;
+      ? "Play it away from the app. When you're done, tap the button below and say how it ended."
+      : `Play it away from the app. When you're done, ${v.vipName} marks it finished and says how it ended.`;
 
     const showPicker = picking && v.isVip;
     playingEl.hidden = showPicker;
     pickingEl.hidden = !showPicker;
     pickTitle.textContent = `Who won ${v.name}?`;
-    pickNote.textContent = `Tap everyone who won (each gets ${v.winPoints.toLocaleString()} points), then Done.`;
+    pickNote.textContent = `Tap everyone who won (each gets ${v.winPoints.toLocaleString()} points; everyone else lost), then Done.`;
     // Someone who's left can't be picked any more, so drop them.
     for (const id of [...winners]) if (!v.players.some((p) => p.id === id)) winners.delete(id);
     playersEl.replaceChildren(
@@ -74,8 +83,9 @@ export function createExternal(root: HTMLElement, send: (input: unknown) => void
         return btn;
       }),
     );
-    doneBtn.textContent = sent ? 'Finishing…' : winners.size === 0 ? 'Done: no winner' : `Done: ${winners.size} winner${winners.size === 1 ? '' : 's'}`;
-    doneBtn.disabled = backBtn.disabled = sent;
+    doneBtn.textContent = sent ? 'Finishing…' : winners.size === 0 ? 'Tap who won' : `Done: ${winners.size} winner${winners.size === 1 ? '' : 's'}`;
+    doneBtn.disabled = sent || winners.size === 0;
+    allWonBtn.disabled = allLostBtn.disabled = drawBtn.disabled = backBtn.disabled = sent;
   }
 
   function tick() {

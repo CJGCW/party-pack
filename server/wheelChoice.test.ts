@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, describe, it, mock } from 'node:test';
+import { STANDINGS_MS } from '../shared/timing';
 import { Room, pickChooser, type ClientSocket, type IO } from './rooms';
 
 const channel = { to: () => channel, emit: () => {} };
@@ -99,5 +100,57 @@ describe('two wheels', () => {
     left.returnToLobby();
     assert.equal(left.state().wheelChoice, null);
     assert.equal(left.state().phase, 'lobby');
+  });
+});
+
+describe('pausing', () => {
+  /** The round's over: on to the standings. */
+  const standings = (room: Room) => {
+    const r = room as unknown as { spin: unknown; showStandings(): void };
+    r.spin = null;
+    r.showStandings();
+  };
+
+  it("the VIP's pause holds the standings until they resume, then the next round starts", () => {
+    const room = sessionRoom([]);
+    standings(room);
+    assert.equal(room.setPaused(true), null);
+    mock.timers.tick(STANDINGS_MS + 60_000);
+    assert.equal(room.state().phase, 'standings');
+    assert.deepEqual(room.state().session && { paused: room.state().session!.paused, holding: room.state().session!.holding }, { paused: true, holding: true });
+    const round = internals(room).session.round;
+    assert.equal(room.setPaused(false), null);
+    assert.equal(internals(room).session.round, round + 1);
+    assert.equal(room.state().phase, 'spinning');
+    assert.equal(room.state().session!.paused, false);
+  });
+
+  it('resumed before the standings end, it carries on as usual', () => {
+    const room = sessionRoom([]);
+    standings(room);
+    room.setPaused(true);
+    room.setPaused(false);
+    mock.timers.tick(STANDINGS_MS);
+    assert.equal(room.state().phase, 'spinning');
+  });
+
+  it("there's nothing to pause outside a session, and going back to the lobby clears it", () => {
+    const room = sessionRoom([]);
+    room.setPaused(true);
+    room.returnToLobby();
+    assert.equal(room.state().session, null);
+    assert.notEqual(room.setPaused(true), null);
+  });
+});
+
+describe('a round result the game says', () => {
+  it('overrides the points: everyone lost means a loser picks the next wheel', () => {
+    const room = sessionRoom(['Uno']);
+    const r = room as unknown as { wheelChoice: unknown; spin: unknown; launchGame(id: string, m?: string, mg?: string, mix?: boolean, after?: object, externalGame?: string): string | null; game: { onInput(id: string, input: unknown): void } | null };
+    r.wheelChoice = null;
+    r.spin = null;
+    assert.equal(r.launchGame('external', undefined, undefined, false, undefined, 'Uno'), null);
+    r.game!.onInput('a', { type: 'finish', outcome: 'all-lost', winners: [] });
+    assert.deepEqual(internals(room).session.losers, ['a', 'b', 'c']);
   });
 });

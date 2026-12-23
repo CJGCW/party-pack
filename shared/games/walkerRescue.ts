@@ -4,7 +4,7 @@ import type { GameInfo } from '../protocol';
 export const WALKER_RESCUE: GameInfo = {
   id: 'walker-rescue',
   name: 'Walker Rescue',
-  description: 'Little walkers march out of a door and keep walking, whatever is ahead. Pick a skill on your phone (block, dig, build steps, float) and tap a walker to give it to them, to get as many as you can to the exit. Same level for everyone; most saved wins.',
+  description: 'Little walkers march out of a door and keep walking, whatever is ahead. Pick a skill on your phone (block, dig, build steps, float) and tap the level to put it there: a block turns walkers round, and the first walker to reach a dig, build or float takes it on. Get as many as you can to the exit. Same level for everyone; most saved wins.',
   minPlayers: 1,
   maxPlayers: 8,
   modes: [{ id: 'standard', name: 'Standard', description: 'Most walkers saved wins (quicker breaks ties).' }],
@@ -16,13 +16,14 @@ export const WALKER_RESCUE: GameInfo = {
 // CELL pixels a cell.
 
 export const ROUND_MS = 100_000;
-export const TICK_HZ = 15;
+/** 5% slower than 15 a second, so there's a little more time to think. */
+export const TICK_HZ = 15 * 0.95;
 export const COLS = 80;
 export const ROWS = 45;
 export const CELL = 8;
 export const WALKERS = 12;
 /** A new walker comes out this often. */
-export const RELEASE_MS = 1_400;
+export const RELEASE_MS = 1_475;
 /** A fall further than this (cells) is the end of a walker (unless it's floating). */
 export const SAFE_FALL = 12;
 /** A builder lays this many steps. */
@@ -94,8 +95,15 @@ export interface WalkerView {
   y: number;
   dir: 1 | -1;
   /** 'walk', 'fall', a skill being used, or how it ended. */
-  doing: 'walk' | 'fall' | 'block' | 'dig' | 'build' | 'saved' | 'dead';
+  doing: 'walk' | 'fall' | 'dig' | 'build' | 'saved' | 'dead';
   floater: boolean;
+}
+
+/** A skill put on the level: a block stays; the rest wait for the first walker to reach them. x, y is the cell a walker stands in. */
+export interface Mark {
+  skill: Skill;
+  x: number;
+  y: number;
 }
 
 export interface RescueState {
@@ -106,9 +114,11 @@ export interface RescueState {
   lost: number;
   out: number;
   skills: Partial<Record<Skill, number>>;
+  marks: Mark[];
 }
 
 export type RescueHostView = BoardsHostView<RescueState>;
 export type RescuePlayerView = BoardsPlayerView<RescueState>;
 
-export type RescueInput = { type: 'skill'; skill: Skill; walker: number };
+/** Puts a skill at a cell (snapped to the ground, but for a float), or takes back one already there. */
+export type RescueInput = { type: 'place'; skill: Skill | null; x: number; y: number };

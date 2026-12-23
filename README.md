@@ -51,6 +51,8 @@ with its answer (4s), the last one is followed by the round's scores (4s; skippe
 has only one puzzle), then a standings screen counts the running totals up and re-ranks players
 as they overtake each other (4s),
 before the next spin or the final results. These lengths are in `shared/timing.ts`. Press **Esc** on the host screen to abandon a session.
+During a session the VIP's phone has a **Pause** button at the bottom: while it's on, the round being played
+finishes as usual, but the standings stay up and the next round doesn't start until the VIP taps **Resume**.
 
 In the question games (Trivia, Team Trivia, Pick 'Em, Team Pick 'Em and Blockbusters) the VIP's phone
 has a **Flag this question** box. Ticking it saves the question on screen, with its answers, game and
@@ -111,6 +113,9 @@ Java and SDK, so nothing else needs setting:
 
 Changes to the phone screens need a rebuild and reinstall. Changes to the server, the TV or the question lists don't.
 Add-on games in `local/` go into the app too, since it's built from this folder (and `dist-app/` is git-ignored).
+Besides games, a folder in `local/` can add server routes (`http.ts`, see `server/extras.ts`), something on the
+phone outside the games (`extra.ts`, see `client/play/addons.ts`) and native Android code (`android/java/`,
+built in by `android/app/build.gradle` and registered through a `LocalPlugins` class, see `MainActivity.java`).
 
 ## Games
 
@@ -123,11 +128,12 @@ wheel of their own. Before each round, whoever came last in the round before pic
 **Other game** on their phone, and that wheel spins. If there's no loser (the first round, or
 everyone tied) the VIP picks; tied losers are picked between at random; and after 15 seconds a
 wheel is picked for them. When an other game comes up, the TV and phones show what to play and how long it's
-been going, and the app waits until the VIP taps **We're finished** on their phone, then taps who
-won (one button per player; any number, or nobody) and **Done**. Each winner scores 1,000 per
+been going, and the app waits until the VIP taps **We're finished** on their phone, then says how it
+ended: tap who won (one button per player) and **Done**, and everyone else lost; or **Everyone won**,
+**Everyone lost** or **Draw** (nobody wins or loses). Each winner scores 1,000 per
 puzzle in the "puzzles per round" setting (what an app game's best player can get in a round),
-so the round counts in the standings like any other, and its winners and losers play any game
-that's played after rounds. The list is saved when the VIP taps away from the box, and with other games listed the
+so the round counts in the standings like any other; losing or a draw scores nothing. Its winners
+and losers, as the VIP said them, play any game that's played after rounds, and a loser picks the next wheel. The list is saved when the VIP taps away from the box, and with other games listed the
 app's own games can all be turned off. (`shared/games/external.ts`, `server/games/external.ts`.)
 
 **Calling a round.** A game played after rounds (`GameInfo.afterRounds`) can be *callable*
@@ -213,7 +219,7 @@ for finishing plus up to 700 for speed, less a little per guess.
 | **Glide Drop** | 1–8 | A side-by-side boards game, seen from the side: your glider launches off a cliff. Turn your phone to tip the nose up (slower, flatter) or down (faster, steeper); FOLD folds the wings to drop (and opens them again). Land on the floating target: 100 in the middle, 50, 25 and 10 further out, nothing in the sea. Three flights each, to targets the same for everyone; best total scores 1,000, everyone else their share. |
 | **Marble Rally** | 1–8 | A side-by-side boards game: tip your phone (or drag) to roll a marble along a narrow track floating in the sky; slope tiles push it downhill, and rolling off the edge drops you back at the last checkpoint. Three hand-made courses, one a round. Scored as a race. |
 | **Maze Muncher** | 1–8 | A side-by-side boards game: two minutes in the same (original) maze. Swipe to steer (turns wait for the next opening; arrow keys work too); eat the dots (10), power pellets (50) and the fruit that turns up (300). Four ghosts come out one by one, each chasing its own way (straight for you, ahead of you, at you unless close, and pincering you with the first), with spells of scattering to the corners; a power pellet scares them for 7 seconds so you can eat them (200, 400, 800…). Every power pellet you eat sends an extra ghost into a rival's maze (up to three each). Clearing the dots adds 500 and a fresh, quicker maze. Three lives. Most points scores 1,000, everyone else their share. |
-| **Walker Rescue** | 1–8 | A side-by-side boards game: twelve little walkers march out of a door and keep walking, whatever is ahead. Pick a skill on your phone (block, dig, build steps, float) and tap a walker to give it to them, with a few of each per level. Three levels; most walkers saved wins, and quicker breaks ties. |
+| **Walker Rescue** | 1–8 | A side-by-side boards game: twelve little walkers march out of a door and keep walking, whatever is ahead. Pick a skill on your phone (block, dig, build steps, float) and tap the level to put it there, with a few of each per level: a block turns walkers round, and the first walker to reach a dig, build or float takes it on. Tap one again to take it back. Three levels; most walkers saved wins, and quicker breaks ties. |
 | **Castle Siege** | 2–4 | Every castle starts walled in. Cannons (8 seconds): tap inside your walls to place the cannons you've earned, one each phase plus one for every 40 squares walled in; any you don't place go in by themselves. Fire (18 seconds): tap a rival's land and your next loaded cannon shells it; each reloads on its own, only fires from inside your walls, and three direct hits destroy it. Repair (22 seconds): your own land fills the phone; drag the next piece into place and let go, and Turn turns it. A castle that isn't walled in all round when repairs end is out. Four sieges a round; survivors score 1,000, the fallen by how long they lasted. |
 | **Clue Crew** | 2–8 | A co-op word-clue game in the style of two-player clue games, for the whole room. Everyone sees the same 25 words, but each phone shows a secret key: your green targets and red traps. Players take turns giving a one-word clue and a number; everyone else votes on the words they think it means (the most votes wins, ties at random). A target is found and the team can keep going, up to the number plus one; a word that isn't the clue-giver's ends the turn, and one of their traps ends the game. Find every target before everyone has had their turns (one turn each per round). Clues can't be, contain, or sit inside a board word. Everyone shares up to 700 a round for the words found (split among them), the clue-giver gets 50 more per word, and finding them all adds 300 a round. |
 | **Concentration** | 1–8 | A race to find pairs. Everyone gets the same face-down board of playing cards on their phone (4 by 4 by default; change `GRID_SIZE` in `shared/games/concentration.ts`, 2 to 10, and an odd size leaves the centre empty). Tap two cards: a pair stays face up, anything else turns back over. Like Word Rush, clearing the board scores 300, plus up to 700 for the time left, less 1.5 seconds of it per guess (a pair of flips); running out of time scores a little for each pair found. The TV shows each player's matched squares and guesses, never the cards. One board per puzzle. |

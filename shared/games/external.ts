@@ -55,5 +55,11 @@ export interface ExternalPlayerView extends ExternalView {
   winPoints: number;
 }
 
-/** The VIP marks it finished, with who won (none is fine). */
-export type ExternalInput = { type: 'finish'; winners: string[] };
+/**
+ * How it ended: `winners` (those picked win, everyone else loses), everyone won, everyone lost,
+ * or a draw (nobody wins or loses).
+ */
+export type ExternalOutcome = 'winners' | 'all-won' | 'all-lost' | 'draw';
+
+/** The VIP marks it finished, with how it ended (and, for `winners`, who won). */
+export type ExternalInput = { type: 'finish'; outcome?: ExternalOutcome; winners: string[] };

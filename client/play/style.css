@@ -734,8 +734,14 @@ button.server-link { margin-top: 32px; width: 100%; font-size: 16px; }
   font-size: 14px;
   white-space: nowrap;
 }
-.flag-bar[hidden] { display: none; }
+.flag-bar[hidden], .flag-bar > [hidden] { display: none; }
 .flag-bar input { width: 18px; height: 18px; margin: 0; }
+.flag-label { display: flex; align-items: center; gap: 8px; }
+/* The VIP's pause: lit up while paused. */
+.pause-btn { padding: 6px 14px; font-size: 14px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); }
+.pause-btn.on { background: var(--accent, #ffd166); color: #140f2e; }
+.pause-btn.big { padding: 14px 32px; font-size: 22px; margin-top: 8px; }
+.standings-next { font-size: 20px; font-weight: 700; }
 /*
  * Room for the bars pinned to the bottom (the flag box, the give-up button), so they never cover
  * a game: full-height game screens take --bars off their height.
@@ -890,6 +896,8 @@ body.gave-up #app { opacity: 0.4; pointer-events: none; filter: grayscale(0.5); 
 .ext-players { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
 .ext-player { font-size: 20px; padding: 18px 8px; background: var(--panel-light); border: 3px solid transparent; color: var(--color); }
 .ext-player.on { background: var(--color); border-color: #ffffff; color: var(--bg); }
+.ext-outcomes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; width: 100%; }
+.ext-outcome { font-size: 17px; padding: 16px 4px; background: var(--panel-light); }
 
 /* ---------- Calling the after-round game (once the wheel stops) ---------- */
 

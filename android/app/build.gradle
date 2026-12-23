@@ -24,6 +24,16 @@ android {
     }
 }
 
+// Machine-local add-ons (/local, not committed) can bring native code of their own, in
+// local/<name>/android/java. A plugin there is registered by MainActivity (see LocalPlugins).
+def localAddOns = file('../../local')
+if (localAddOns.isDirectory()) {
+    localAddOns.eachDir { dir ->
+        def java = new File(dir, 'android/java')
+        if (java.isDirectory()) android.sourceSets.main.java.srcDirs += java
+    }
+}
+
 repositories {
     flatDir{
         dirs '../capacitor-cordova-android-plugins/src/main/libs', 'libs'

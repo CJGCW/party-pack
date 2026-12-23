@@ -11,7 +11,7 @@ type Slot = BoardSlot<RescueState, RescueState>;
 const TOP = 30;
 const BOARD_W = COLS * CELL;
 const BOARD_H = TOP + ROWS * CELL;
-const DOING_COLORS: Record<string, number> = { block: DANGER, dig: GOLD, build: SKY };
+const DOING_COLORS: Record<string, number> = { dig: GOLD, build: SKY };
 
 /** The TV during Walker Rescue: everyone's level side by side (see ../boardsScene), the earth as it's dug and built, and their walkers. */
 export class WalkerRescueScene extends BoardsScene<RescueState> {
@@ -76,6 +76,15 @@ export class WalkerRescueScene extends BoardsScene<RescueState> {
       back.setData('grid', s.grid);
       this.drawEarth(back, s);
     }
+    // The skills put on the level, waiting for a walker (blocks stay).
+    for (const m of s.marks ?? []) {
+      const x = m.x * CELL + CELL / 2;
+      const foot = TOP + (m.y + 1) * CELL;
+      if (m.skill === 'block') g.fillStyle(DANGER, 1).fillRect(x - 4, foot - 18, 8, 18).fillStyle(0xffffff, 1).fillRect(x - 4, foot - 13, 8, 3).fillRect(x - 4, foot - 6, 8, 3);
+      else if (m.skill === 'dig') g.fillStyle(GOLD, 1).fillTriangle(x - 6, foot - 12, x + 6, foot - 12, x, foot - 2).fillRect(x - 2, foot - 20, 4, 9);
+      else if (m.skill === 'build') for (let i = 0; i < 3; i++) g.fillStyle(SKY, 1).fillRect(x - 6 + i * 4, foot - 4 - i * 4, 12 - i * 4, 4);
+      else g.fillStyle(0xffffff, 0.9).slice(x, foot - 10, 7, Math.PI, 0, false).fillPath().fillRect(x - 1, foot - 10, 2, 8);
+    }
     const color = hex(slot.board.color);
     for (const w of s.walkers) {
       const x = w.x * CELL + CELL / 2;
@@ -85,7 +94,6 @@ export class WalkerRescueScene extends BoardsScene<RescueState> {
       g.fillStyle(0xf2c9a0, 1).fillCircle(x, y - 15, 3.5);
       g.fillStyle(color, 1).fillRect(x - 3 + step, y - 4, 2, 4).fillRect(x + 1 - step, y - 4, 2, 4);
       if (w.floater) g.fillStyle(0xffffff, 0.9).fillEllipse(x, y - 22, 14, 6);
-      if (w.doing === 'block') g.lineStyle(2, DANGER, 1).lineBetween(x - 6, y - 10, x + 6, y - 10);
     }
   }
 }

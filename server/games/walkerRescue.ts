@@ -12,6 +12,7 @@ import {
   WALKER_RESCUE,
   WALKERS,
   levelGrid,
+  type Mark,
   type RescueInput,
   type RescueState,
   type Skill,
@@ -33,6 +34,7 @@ export interface Rescue {
   walkers: Walker[];
   released: number;
   skills: Partial<Record<Skill, number>>;
+  marks: Mark[];
   saved: number;
   lost: number;
   finishedAt: number | null;
@@ -40,11 +42,11 @@ export interface Rescue {
 
 export function newRescue(level: number): Rescue {
   const at = level % WALKER_LEVELS.length;
-  return { level: at, grid: levelGrid(WALKER_LEVELS[at]).map((r) => [...r]), walkers: [], released: 0, skills: { ...WALKER_LEVELS[at].skills }, saved: 0, lost: 0, finishedAt: null };
+  return { level: at, grid: levelGrid(WALKER_LEVELS[at]).map((r) => [...r]), walkers: [], released: 0, skills: { ...WALKER_LEVELS[at].skills }, marks: [], saved: 0, lost: 0, finishedAt: null };
 }
 
 const solid = (r: Rescue, x: number, y: number) => x < 0 || x >= COLS || (y >= 0 && y < ROWS && r.grid[y][x] !== '.');
-const blockerAt = (r: Rescue, x: number, y: number) => r.walkers.some((w) => w.doing === 'block' && w.x === x && Math.abs(w.y - y) <= 2);
+const blockerAt = (r: Rescue, x: number, y: number) => r.marks.some((m) => m.skill === 'block' && m.x === x && Math.abs(m.y - y) <= 2);
 
 function step(r: Rescue, w: Walker) {
   const exit = WALKER_LEVELS[r.level].exit;
@@ -53,7 +55,6 @@ function step(r: Rescue, w: Walker) {
     r.lost++;
     return;
   }
-  if (w.doing === 'block') return;
   if (w.doing === 'fall') {
     if (solid(r, w.x, w.y + 1)) {
       if (w.fell > SAFE_FALL && !w.floater) {
@@ -129,30 +130,63 @@ function step(r: Rescue, w: Walker) {
   }
 }
 
+/** A walker reaching a dig, build or float takes it on (and it's used up). */
+function takeMark(r: Rescue, w: Walker) {
+  const i = r.marks.findIndex((m) =>
+    m.skill === 'float'
+      ? !w.floater && (w.doing === 'walk' || w.doing === 'fall') && Math.abs(m.x - w.x) <= 1 && Math.abs(m.y - w.y) <= 2
+      : m.skill !== 'block' && w.doing === 'walk' && m.x === w.x && Math.abs(m.y - w.y) <= 1,
+  );
+  if (i < 0) return;
+  const m = r.marks[i];
+  r.marks.splice(i, 1);
+  if (m.skill === 'float') w.floater = true;
+  else {
+    w.doing = m.skill as 'dig' | 'build';
+    w.steps = STEPS;
+  }
+}
+
 /** Moves the level on one tick, `ms` into the round. Returns true once every walker's out and home (or lost). */
 export function tickRescue(r: Rescue, ms: number): boolean {
   if (r.released < WALKERS && ms >= r.released * RELEASE_MS) {
     const door = WALKER_LEVELS[r.level].door;
     r.walkers.push({ id: ++r.released, x: door.x, y: door.y, dir: 1, doing: 'fall', floater: false, fell: 0, steps: 0, wait: 0 });
   }
-  for (const w of r.walkers) if (w.doing !== 'saved' && w.doing !== 'dead') step(r, w);
-  const done = r.released === WALKERS && r.walkers.every((w) => w.doing === 'saved' || w.doing === 'dead' || w.doing === 'block');
+  const gone = (w: Walker) => w.doing === 'saved' || w.doing === 'dead';
+  for (const w of r.walkers) {
+    if (gone(w)) continue;
+    step(r, w);
+    if (!gone(w)) takeMark(r, w);
+  }
+  const done = r.released === WALKERS && r.walkers.every(gone);
   if (done && r.finishedAt === null) r.finishedAt = ms;
   return done;
 }
 
-/** Gives a walker a skill (if there's one left, and it makes sense). */
-export function assign(r: Rescue, skill: Skill, id: number) {
-  const w = r.walkers.find((o) => o.id === id);
-  if (!w || (r.skills[skill] ?? 0) <= 0 || w.doing === 'saved' || w.doing === 'dead' || w.doing === 'block') return false;
-  if (skill === 'float') {
-    if (w.floater) return false;
-    w.floater = true;
-  } else {
-    if (w.doing === 'fall') return false;
-    w.doing = skill;
-    w.steps = STEPS;
+/** How close (cells) a tap has to be to a placed skill to take it back. */
+const REACH = { x: 2, y: 3 };
+
+/** Puts a skill on the level at the tapped cell, or takes back the one there. Blocks, digs and builds go on the ground nearest the tap; a float goes where it's put. */
+export function place(r: Rescue, skill: Skill | null, tx: number, ty: number) {
+  if (!Number.isFinite(tx) || !Number.isFinite(ty)) return false;
+  const x = Math.max(0, Math.min(COLS - 1, Math.round(tx)));
+  const y = Math.max(0, Math.min(ROWS - 1, Math.round(ty)));
+  const near = r.marks
+    .map((m, i) => ({ i, d: Math.abs(m.x - x) + Math.abs(m.y - y) }))
+    .filter(({ i }) => Math.abs(r.marks[i].x - x) <= REACH.x && Math.abs(r.marks[i].y - y) <= REACH.y)
+    .sort((a, b) => a.d - b.d)[0];
+  if (near) {
+    const [m] = r.marks.splice(near.i, 1);
+    r.skills[m.skill] = (r.skills[m.skill] ?? 0) + 1;
+    return true;
   }
+  if (!skill || (r.skills[skill] ?? 0) <= 0) return false;
+  let at = skill === 'float' && !solid(r, x, y) ? y : -1;
+  // The nearest cell to stand in (air with ground under it), looking down first.
+  for (let d = 0; at < 0 && d <= 6; d++) for (const yy of [y + d, y - d]) if (at < 0 && yy >= 0 && yy + 1 < ROWS && !solid(r, x, yy) && solid(r, x, yy + 1)) at = yy;
+  if (at < 0) return false;
+  r.marks.push({ skill, x, y: at });
   r.skills[skill] = (r.skills[skill] ?? 0) - 1;
   return true;
 }
@@ -172,8 +206,8 @@ class WalkerRescue extends BoardsGame<Rescue, RescueState, RescueState> {
 
   protected boardInput(r: Rescue, raw: unknown) {
     const input = raw as RescueInput;
-    if (input.type !== 'skill' || !SKILLS.includes(input.skill) || this.phase !== 'play') return false;
-    return assign(r, input.skill, input.walker);
+    if (input?.type !== 'place' || (input.skill !== null && !SKILLS.includes(input.skill)) || this.phase !== 'play') return false;
+    return place(r, input.skill, input.x, input.y);
   }
 
   /** Saved walkers, and a point for every second to spare if it's all done. */
@@ -190,6 +224,7 @@ class WalkerRescue extends BoardsGame<Rescue, RescueState, RescueState> {
       lost: r.lost,
       out: r.released,
       skills: r.skills,
+      marks: r.marks,
     };
   }
 

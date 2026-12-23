@@ -6,6 +6,7 @@ import { resolve } from 'node:path';
 import { Server } from 'socket.io';
 import { loadCertificate } from './certificate';
 import { config } from './config';
+import { addExtraRoutes } from './extras';
 import { Room, RoomManager, type IO } from './rooms';
 
 const PORT = Number(process.env.PORT ?? 3000);
@@ -52,6 +53,8 @@ if (httpsServer) io.attach(httpsServer);
 const rooms = new RoomManager(io, joinUrl);
 
 app.get('/host', (_req, res) => res.redirect('/host.html'));
+// Machine-local add-ons' routes (see ./extras).
+await addExtraRoutes(app, { rooms });
 
 if (isProd) {
   app.use(express.static(resolve(projectRoot, 'dist')));
@@ -99,6 +102,8 @@ io.on('connection', (socket) => {
   socket.on('room:startGame', ({ gameId, modeId, microgameId }, ack) =>
     controlled(ack, (room) => room.startGame(gameId, modeId, microgameId)),
   );
+
+  socket.on('room:pause', ({ paused }, ack) => controlled(ack, (room) => room.setPaused(!!paused)));
 
   socket.on('room:backToLobby', () => {
     const room = roomOf();

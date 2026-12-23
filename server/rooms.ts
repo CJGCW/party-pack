@@ -190,8 +190,14 @@ export class Room {
   private nextFlagKey = 1;
   /** The current game is one played after a round (not a wheel game). */
   private afterRound = false;
+  /** The VIP's paused the session: the next round waits for them to resume. */
+  private paused = false;
+  /** The next round, held while paused (once the standings are done). */
+  private held: (() => void) | null = null;
   /** Scores when the current game started, so standings can show what changed. */
   private roundStartScores: Record<string, number> = {};
+  /** The round's winners and losers as the game said them (GameContext.setRoundResult), over the points. */
+  private resultSaid: RoundResult | null = null;
   private phaseTimer: NodeJS.Timeout | null = null;
   private nextPlayerId = 1;
   private cleanupTimer: NodeJS.Timeout | null = null;
@@ -238,7 +244,7 @@ export class Room {
       microgames: config.woochaware ? [...MICROGAMES] : [],
       wheelEntries: WHEEL_ENTRIES,
       settings: this.settings,
-      session: this.session ? { round: this.session.round, totalRounds: this.session.totalRounds } : null,
+      session: this.session ? { round: this.session.round, totalRounds: this.session.totalRounds, paused: this.paused, holding: !!this.held } : null,
       spin: this.spin
         ? {
             entries: this.spin.entries,
@@ -592,7 +598,10 @@ export class Room {
     this.setFlaggable(null);
     // A game played after a round leaves the round's starting scores, so the standings still show the round.
     this.afterRound = !!afterRound;
-    if (!afterRound) this.roundStartScores = Object.fromEntries([...this.players.values()].map((p) => [p.id, p.score]));
+    if (!afterRound) {
+      this.roundStartScores = Object.fromEntries([...this.players.values()].map((p) => [p.id, p.score]));
+      this.resultSaid = null;
+    }
     const game = def.create(
       {
         players: () => [...this.players.values()].map(publicPlayer),
@@ -612,6 +621,9 @@ export class Room {
         },
         endSession: () => {
           if (this.session) this.session.totalRounds = this.session.round;
+        },
+        setRoundResult: (result) => {
+          if (this.game === game && !afterRound) this.resultSaid = { winners: [...result.winners], losers: [...result.losers] };
         },
         showingQuestion: (question) => {
           if (this.game !== game) return;
@@ -663,6 +675,10 @@ export class Room {
    * the fewest (unless everyone tied). Only players still here.
    */
   private roundResult(): RoundResult {
+    if (this.resultSaid) {
+      const here = (id: string) => !!this.players.get(id)?.connected;
+      return { winners: this.resultSaid.winners.filter(here), losers: this.resultSaid.losers.filter(here) };
+    }
     const gains = [...this.players.values()].filter((p) => p.connected).map((p) => ({ id: p.id, gain: p.score - (this.roundStartScores[p.id] ?? 0) }));
     if (!gains.length) return { winners: [], losers: [] };
     const best = Math.max(...gains.map((g) => g.gain));
@@ -677,16 +693,35 @@ export class Room {
   private showStandings() {
     this.standings = { previousScores: this.roundStartScores, endsAt: Date.now() + STANDINGS_MS };
     this.setPhaseTimer(STANDINGS_MS, () => {
-      this.standings = null;
-      const session = this.session!;
-      if ((session.totalRounds === null || session.round < session.totalRounds) && this.connectedCount() > 0) this.nextRound();
-      else this.showResults();
+      const go = () => {
+        this.held = null;
+        this.standings = null;
+        const session = this.session!;
+        if ((session.totalRounds === null || session.round < session.totalRounds) && this.connectedCount() > 0) this.nextRound();
+        else this.showResults();
+      };
+      // Paused: the standings stay up until the VIP resumes.
+      if (!this.paused) return go();
+      this.held = go;
+      this.broadcastState();
     });
     this.broadcastState();
   }
 
+  /** Pauses the session (the next round waits) or resumes it (carrying on straight away if it was waiting). */
+  setPaused(paused: boolean): string | null {
+    if (!this.session) return 'There is no session to pause.';
+    this.paused = paused;
+    const held = this.held;
+    if (!paused && held) held();
+    else this.broadcastState();
+    return null;
+  }
+
   private showResults() {
     this.session = null;
+    this.paused = false;
+    this.held = null;
     this.resultsEndAt = Date.now() + RESULTS_MS;
     this.setPhaseTimer(RESULTS_MS, () => this.returnToLobby());
     this.broadcastState();
@@ -727,6 +762,8 @@ export class Room {
     this.gameId = null;
     this.setFlaggable(null);
     this.session = null;
+    this.paused = false;
+    this.held = null;
     this.spin = null;
     this.wheelChoice = null;
     this.standings = null;

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { ROUND_MS, TICK_HZ, WALKER_LEVELS, WALKERS, type Skill } from '../../shared/games/walkerRescue';
-import { assign, newRescue, tickRescue, type Rescue } from './walkerRescue';
+import { RELEASE_MS, ROUND_MS, TICK_HZ, WALKER_LEVELS, WALKERS } from '../../shared/games/walkerRescue';
+import { newRescue, place, tickRescue, type Rescue } from './walkerRescue';
 
 const TICK_MS = 1000 / TICK_HZ;
 
-/** Runs a level, calling `plan` each tick to hand out skills. Returns how many were saved. */
+/** Runs a level, calling `plan` each tick to place skills. Returns how many were saved. */
 function run(r: Rescue, plan: (r: Rescue, ms: number) => void = () => {}) {
   for (let ms = 0; ms < ROUND_MS; ms += TICK_MS) {
     plan(r, ms);
@@ -14,57 +14,61 @@ function run(r: Rescue, plan: (r: Rescue, ms: number) => void = () => {}) {
   return r.saved;
 }
 
-const first = (r: Rescue, where: (x: number, y: number) => boolean, doing = 'walk') => r.walkers.find((w) => w.doing === doing && where(w.x, w.y));
-
 describe('Walker Rescue', () => {
+  it('runs 5% slower than 15 ticks a second', () => {
+    assert.equal(TICK_HZ, 14.25);
+    assert.ok(RELEASE_MS > 1400);
+  });
+
   it('left alone, no level saves anyone', () => {
     for (let level = 0; level < WALKER_LEVELS.length; level++) assert.equal(run(newRescue(level)), 0, WALKER_LEVELS[level].name);
   });
 
-  it('Dig Down: one digger opens the way for everyone', () => {
+  it('Dig Down: a dig on the floor opens the way for everyone', () => {
     const r = newRescue(0);
-    let dug = false;
-    run(r, (r) => {
-      if (dug) return;
-      const w = first(r, (x) => x >= 30 && x <= 34);
-      if (w) dug = assign(r, 'dig', w.id);
-    });
-    assert.ok(r.saved >= WALKERS - 1, `${r.saved} saved`);
+    // Tapped a little above the floor: it goes on the ground.
+    assert.ok(place(r, 'dig', 32, 14));
+    assert.deepEqual(r.marks, [{ skill: 'dig', x: 32, y: 17 }]);
+    assert.ok(run(r) >= WALKERS - 1, `${r.saved} saved`);
+    assert.equal(r.marks.length, 0, 'the first walker there took it');
   });
 
-  it('Mind the Gap: a builder bridges the gap and the others follow', () => {
+  it('Mind the Gap: steps at the edge bridge the gap', () => {
     const r = newRescue(1);
-    let built = false;
-    run(r, (r) => {
-      if (built) return;
-      const w = first(r, (x) => x >= 31 && x <= 33);
-      if (w && w.dir === 1) built = assign(r, 'build', w.id);
-    });
-    assert.ok(r.saved >= WALKERS - 2, `${r.saved} saved`);
+    assert.ok(place(r, 'build', 32, 29));
+    assert.ok(run(r) >= WALKERS - 2, `${r.saved} saved`);
   });
 
   it('Over the Wall: steps over it', () => {
     const r = newRescue(2);
-    let built = false;
-    run(r, (r) => {
-      if (built) return;
-      const w = first(r, (x) => x >= 26 && x <= 28);
-      if (w && w.dir === 1) built = assign(r, 'build', w.id);
-    });
-    assert.ok(r.saved >= WALKERS - 2, `${r.saved} saved`);
+    assert.ok(place(r, 'build', 27, 31));
+    assert.ok(run(r) >= WALKERS - 2, `${r.saved} saved`);
   });
 
-  it('skills run out, and a falling walker can only be given a float', () => {
+  it('a block turns walkers round without using one up', () => {
+    const r = newRescue(1);
+    assert.ok(place(r, 'block', 30, 29));
+    for (let ms = 0; ms < 8000; ms += TICK_MS) tickRescue(r, ms);
+    assert.ok(r.walkers.every((w) => w.x < 30), 'nobody got past');
+    assert.equal(r.marks.length, 1, 'still there');
+    assert.ok(r.walkers.some((w) => w.dir === -1), 'turned round');
+  });
+
+  it('a float catches walkers as they go past', () => {
+    const r = newRescue(2);
+    assert.ok(place(r, 'float', 20, 30), 'goes where it was put');
+    assert.equal(r.marks[0].y, 30);
+    run(r);
+    assert.ok(r.walkers.some((w) => w.floater));
+  });
+
+  it('skills run out, and tapping a placed one takes it back', () => {
     const r = newRescue(0);
-    tickRescue(r, 0);
-    const w = r.walkers[0];
-    w.doing = 'fall';
-    assert.equal(assign(r, 'dig', w.id), false);
-    w.doing = 'walk';
-    for (let ms = TICK_MS; ms < 3000; ms += TICK_MS) tickRescue(r, ms);
-    const walker = r.walkers.find((o) => o.doing === 'walk')!;
-    assert.ok(assign(r, 'block', walker.id));
-    const other = r.walkers.find((o) => o.doing === 'walk' && o !== walker);
-    if (other) assert.equal(assign(r, 'block' as Skill, other.id), false, 'none left');
+    assert.ok(place(r, 'block', 20, 17));
+    assert.equal(place(r, 'block', 50, 17), false, 'none left');
+    assert.ok(place(r, null, 21, 16), 'taken back');
+    assert.equal(r.skills.block, 1);
+    assert.equal(r.marks.length, 0);
+    assert.equal(place(r, 'dig', 20, 0), false, 'no ground near the top');
   });
 });

@@ -69,7 +69,8 @@ export class StandingsScene extends Phaser.Scene {
   update() {
     if (!this.countdown) return;
     const secs = Math.max(0, Math.ceil((this.endsAt - performance.now()) / 1000));
-    this.countdown.setText(`${this.nextLabel} in ${secs}`);
+    const session = net.room?.session;
+    this.countdown.setText(session?.paused ? 'Paused: waiting for the VIP to resume' : `${this.nextLabel} in ${secs}`);
   }
 
   private slotY(index: number) {

@@ -3,7 +3,7 @@ import { TWO_DOORS, PICKY_EATER, SEATING_CHART, LOOKALIKES, ROOM_SORT, LINE_UP, 
 import { createTwoDoors, createPickyEater, createSeatingChart, createLookalikes, createRoomSort, createLineUp, createLensLab, createSwitchback, createSteppingStones } from './games/wumblePuzzles';
 import { resetClock, syncClock } from '../clock';
 import { io, type Socket } from 'socket.io-client';
-import { ANY_OPTION, MAX_NAME_LENGTH, MAX_PUZZLES, MAX_ROUNDS, MIN_PUZZLES, MIN_ROUNDS, type ClientToServerEvents, type FlaggableQuestion, type GiveUpView, type CallState, type GroupSettings, type RoomState, type PlayStyle, type WheelEntry, type ServerToClientEvents } from '../../shared/protocol';
+import { ANY_OPTION, MAX_NAME_LENGTH, roundOf, MAX_PUZZLES, MAX_ROUNDS, MIN_PUZZLES, MIN_ROUNDS, type ClientToServerEvents, type FlaggableQuestion, type GiveUpView, type CallState, type GroupSettings, type RoomState, type PlayStyle, type WheelEntry, type ServerToClientEvents } from '../../shared/protocol';
 import { CLUE_CREW } from '../../shared/games/clueCrew';
 import { BLOCKBUSTERS } from '../../shared/games/blockbusters';
 import { CONCENTRATION } from '../../shared/games/concentration';
@@ -71,7 +71,7 @@ import { MARBLE_RALLY } from '../../shared/games/marbleRally';
 import { MAZE_MUNCHER } from '../../shared/games/mazeMuncher';
 import { WALKER_RESCUE } from '../../shared/games/walkerRescue';
 import { CASTLE_SIEGE } from '../../shared/games/castleSiege';
-import { PHONE_ADDONS } from './addons';
+import { PHONE_ADDONS, PHONE_EXTRAS } from './addons';
 import { h } from './dom';
 import { createGiveUpBar } from './giveUp';
 import { needsMotionPermission, requestMotionPermission } from './motion';
@@ -281,6 +281,7 @@ function join(code: string, name: string, onError: (msg: string) => void) {
     localStorage.setItem(JOINED_KEY, JSON.stringify(joined));
     // The room state usually arrives before this ack, when we didn't know our id yet.
     render();
+    updateExtras();
   });
 }
 
@@ -305,13 +306,30 @@ socket.on('room:state', (state) => {
   room = state;
   render();
   renderFlag();
+  updateExtras();
 });
 
-// ---- Flagging questions: in trivia-style games, the VIP can flag the question on screen for review. ----
+/** Tells machine-local add-ons' phone extras (see ./addons) about the room. */
+function updateExtras() {
+  if (!room || !playerId) return;
+  for (const extra of PHONE_EXTRAS) extra.update({ room, playerId, sessionId, server: server || location.origin });
+}
+
+// ---- The VIP's bar, pinned to the bottom: pause the session between rounds, and (in trivia-style games) flag the question on screen for review. ----
 let flaggable: FlaggableQuestion | null = null;
 const flagBox = h('input', { type: 'checkbox' }) as HTMLInputElement;
-const flagBar = h('label', { class: 'flag-bar', hidden: true }, flagBox, 'Flag this question');
+const flagLabel = h('label', { class: 'flag-label' }, flagBox, 'Flag this question');
+const pauseBtn = h('button', { type: 'button', class: 'pause-btn' }) as HTMLButtonElement;
+const flagBar = h('div', { class: 'flag-bar', hidden: true }, flagLabel, pauseBtn);
 document.body.append(flagBar);
+/** Pauses the session, or resumes it (VIP only). */
+function togglePause(button: HTMLButtonElement) {
+  button.disabled = true;
+  socket.emit('room:pause', { paused: !room?.session?.paused }, () => {
+    button.disabled = false;
+  });
+}
+pauseBtn.addEventListener('click', () => togglePause(pauseBtn));
 flagBox.addEventListener('change', () => {
   if (!flaggable) return;
   const wanted = flagBox.checked;
@@ -324,10 +342,20 @@ socket.on('game:flaggable', (question) => {
   flaggable = question;
   renderFlag();
 });
-/** Shown to the VIP while there's a question to flag. */
+/** Shown to the VIP during a session (to pause it), and while there's a question to flag. */
 function renderFlag() {
   const isVip = !!room?.players.find((p) => p.id === playerId)?.isVip;
-  const show = !!flaggable && isVip && room?.phase === 'game';
+  const canFlag = !!flaggable && isVip && room?.phase === 'game';
+  const session = room?.session;
+  // The standings screen has its own pause button.
+  const canPause = isVip && !!session && room?.phase !== 'standings';
+  flagLabel.hidden = !canFlag;
+  pauseBtn.hidden = !canPause;
+  if (session) {
+    pauseBtn.textContent = session.paused ? '▶ Resume' : '⏸ Pause';
+    pauseBtn.classList.toggle('on', session.paused);
+  }
+  const show = canFlag || canPause;
   flagBar.hidden = !show;
   document.body.classList.toggle('has-flag-bar', show);
   if (flaggable) flagBox.checked = flaggable.flagged;
@@ -797,15 +825,28 @@ function renderStandings() {
   const ranked = [...room!.players].sort((a, b) => b.score - a.score);
   const place = ranked.findIndex((p) => p.id === playerId) + 1;
   const gained = player.score - (standings?.previousScores[player.id] ?? 0);
+  const isLast = !session || (session.totalRounds !== null && session.round >= session.totalRounds);
+  // Counts down to the next spin (as on the TV), or says it's paused.
+  const next = h('p', { class: 'standings-next' });
+  if (session?.paused) next.textContent = player.isVip ? 'Paused: tap Resume to start the next round.' : 'Paused: waiting for the VIP to resume.';
+  else {
+    const endsAt = performance.now() + (standings?.msLeft ?? 0);
+    const tick = () => (next.textContent = `${isLast ? 'Final results' : 'Next spin'} in ${Math.max(0, Math.ceil((endsAt - performance.now()) / 1000))}`);
+    tick();
+    const timer = setInterval(() => (next.isConnected ? tick() : clearInterval(timer)), 250);
+  }
+  const pause = h('button', { type: 'button', class: `pause-btn big${session?.paused ? ' on' : ''}` }, session?.paused ? '▶ Resume' : '⏸ Pause') as HTMLButtonElement;
+  pause.addEventListener('click', () => togglePause(pause));
   app.replaceChildren(
     h(
       'div',
       { class: 'center' },
-      h('h2', {}, session ? `Standings after round ${session.round} of ${session.totalRounds}` : 'Standings'),
+      h('h2', {}, session ? `Standings after round ${roundOf(session)}` : 'Standings'),
       h('div', { class: 'big-place' }, `${place}${ordinalSuffix(place)} place`),
       h('div', { class: 'badge' }, `${player.score.toLocaleString()} pts`),
       h('p', {}, gained > 0 ? `+${gained.toLocaleString()} this round` : 'No points this round'),
-      h('p', {}, 'Watch the TV!'),
+      next,
+      ...(player.isVip && session && !isLast ? [pause] : []),
     ),
   );
 }

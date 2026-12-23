@@ -1,4 +1,4 @@
-import { CELL, COLS, ROWS, SKILLS, WALKERS, WALKER_LEVELS, type RescueInput, type RescuePlayerView, type Skill } from '../../../shared/games/walkerRescue';
+import { CELL, COLS, ROWS, SKILLS, WALKERS, WALKER_LEVELS, type Mark, type RescueInput, type RescuePlayerView, type Skill } from '../../../shared/games/walkerRescue';
 import { boardsClock, boardsInfo, isPlaying } from '../boards';
 import { h } from '../dom';
 import type { Controller } from '../main';
@@ -7,7 +7,7 @@ const SKILL_NAMES: Record<Skill, string> = { block: 'Block', dig: 'Dig', build: 
 const W = COLS * CELL;
 const H = ROWS * CELL;
 
-/** Your level: pick a skill, then tap a walker to give it to them. */
+/** Your level: pick a skill, then tap the level to put it there (tap one again to take it back). */
 export function createWalkerRescue(root: HTMLElement, send: (input: unknown) => void): Controller {
   let view: RescuePlayerView | null = null;
   let phaseEndsAt = 0;
@@ -32,22 +32,59 @@ export function createWalkerRescue(root: HTMLElement, send: (input: unknown) => 
     const s = view?.state;
     if (!s || !view || view.phase !== 'play' || !isPlaying(view)) return;
     e.preventDefault();
-    if (!chosen) {
+    const r = canvas.getBoundingClientRect();
+    const x = Math.floor((e.clientX - r.left) / scale / CELL);
+    const y = Math.floor((e.clientY - r.top) / scale / CELL);
+    // Without a skill picked, a tap can still take one back (the server says whether there's one there).
+    if (!chosen && !s.marks.some((m) => Math.abs(m.x - x) <= 2 && Math.abs(m.y - y) <= 3)) {
       msgEl.textContent = 'Pick a skill first!';
       return;
     }
-    const r = canvas.getBoundingClientRect();
-    const x = (e.clientX - r.left) / scale / CELL;
-    const y = (e.clientY - r.top) / scale / CELL;
-    // The nearest walker within reach (fingers are big; walkers are small).
-    const near = s.walkers
-      .map((w) => ({ w, d: Math.hypot(w.x + 0.5 - x, w.y - 1 - y) }))
-      .filter((o) => o.d < 5)
-      .sort((a, b) => a.d - b.d)[0];
-    if (!near) return;
     navigator.vibrate?.(15);
-    send({ type: 'skill', skill: chosen, walker: near.w.id } satisfies RescueInput);
+    send({ type: 'place', skill: chosen, x, y } satisfies RescueInput);
   });
+
+  /** A placed skill, drawn on the cell a walker stands in. */
+  function drawMark(m: Mark) {
+    const x = m.x * CELL + CELL / 2;
+    const foot = (m.y + 1) * CELL;
+    ctx.lineWidth = 2;
+    ctx.lineJoin = 'round';
+    if (m.skill === 'block') {
+      // A little striped barrier.
+      ctx.fillStyle = '#ff5d73';
+      ctx.fillRect(x - 4, foot - 18, 8, 18);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 4, foot - 13, 8, 3);
+      ctx.fillRect(x - 4, foot - 6, 8, 3);
+    } else if (m.skill === 'dig') {
+      // A shovel-down arrow.
+      ctx.fillStyle = '#ffd166';
+      ctx.beginPath();
+      ctx.moveTo(x - 6, foot - 12);
+      ctx.lineTo(x + 6, foot - 12);
+      ctx.lineTo(x, foot - 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillRect(x - 2, foot - 20, 4, 9);
+    } else if (m.skill === 'build') {
+      // Steps going up.
+      ctx.fillStyle = '#5ec8f2';
+      for (let i = 0; i < 3; i++) ctx.fillRect(x - 6 + i * 4, foot - 4 - i * 4, 12 - i * 4, 4);
+    } else {
+      // An umbrella.
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(x, foot - 10, 7, Math.PI, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.moveTo(x, foot - 10);
+      ctx.lineTo(x, foot - 2);
+      ctx.stroke();
+    }
+  }
 
   function draw() {
     const s = view?.state;
@@ -71,8 +108,9 @@ export function createWalkerRescue(root: HTMLElement, send: (input: unknown) => 
     const exit = WALKER_LEVELS[s.level].exit;
     ctx.fillStyle = '#4cd37a';
     ctx.fillRect(exit.x * CELL - 12, (exit.y - 3) * CELL, 24, 3 * CELL);
+    for (const m of s.marks) drawMark(m);
     for (const w of s.walkers) {
-      ctx.fillStyle = w.doing === 'block' ? '#ff5d73' : w.doing === 'dig' ? '#ffd166' : w.doing === 'build' ? '#5ec8f2' : '#ffffff';
+      ctx.fillStyle = w.doing === 'dig' ? '#ffd166' : w.doing === 'build' ? '#5ec8f2' : '#ffffff';
       ctx.fillRect(w.x * CELL + 1, (w.y - 1) * CELL - 4, CELL - 2, CELL + 4);
     }
   }
@@ -87,7 +125,7 @@ export function createWalkerRescue(root: HTMLElement, send: (input: unknown) => 
         b.disabled = left <= 0;
         b.addEventListener('click', () => {
           chosen = chosen === k ? null : k;
-          msgEl.textContent = chosen ? `Tap a walker to ${SKILL_NAMES[chosen].toLowerCase()}` : '';
+          msgEl.textContent = chosen ? `Tap the level to put a ${SKILL_NAMES[chosen].toLowerCase()} there` : '';
           renderTray();
         });
         return b;
