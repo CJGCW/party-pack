@@ -21,6 +21,7 @@ import { ROAD_HOP } from '../../shared/games/roadHop';
 import { POPPIT } from '../../shared/games/poppit';
 import { UNBLOCK_CAR } from '../../shared/games/unblockCar';
 import { BLACKOUT } from '../../shared/games/blackout';
+import { SHORT_FUSE } from '../../shared/games/shortFuse';
 import { MINESWEEPER } from '../../shared/games/minesweeper';
 import { PIPE_FLOW } from '../../shared/games/pipeFlow';
 import { LIGHT_TRAILS } from '../../shared/games/lightTrails';
@@ -92,6 +93,7 @@ import { RoadHopScene } from './scenes/RoadHopScene';
 import { PoppitScene } from './scenes/PoppitScene';
 import { UnblockCarScene } from './scenes/UnblockCarScene';
 import { BlackoutScene } from './scenes/BlackoutScene';
+import { ShortFuseScene } from './scenes/ShortFuseScene';
 import { MinesweeperScene } from './scenes/MinesweeperScene';
 import { PipeFlowScene } from './scenes/PipeFlowScene';
 import { LightTrailsScene } from './scenes/LightTrailsScene';
@@ -185,6 +187,7 @@ const GAME_SCENES: Record<string, string> = {
   [POPPIT.id]: PoppitScene.KEY,
   [UNBLOCK_CAR.id]: UnblockCarScene.KEY,
   [BLACKOUT.id]: BlackoutScene.KEY,
+  [SHORT_FUSE.id]: ShortFuseScene.KEY,
   [MINESWEEPER.id]: MinesweeperScene.KEY,
   [PIPE_FLOW.id]: PipeFlowScene.KEY,
   [LIGHT_TRAILS.id]: LightTrailsScene.KEY,
@@ -275,6 +278,7 @@ game.scene.add(RoadHopScene.KEY, RoadHopScene, false);
 game.scene.add(PoppitScene.KEY, PoppitScene, false);
 game.scene.add(UnblockCarScene.KEY, UnblockCarScene, false);
 game.scene.add(BlackoutScene.KEY, BlackoutScene, false);
+game.scene.add(ShortFuseScene.KEY, ShortFuseScene, false);
 game.scene.add(MinesweeperScene.KEY, MinesweeperScene, false);
 game.scene.add(PipeFlowScene.KEY, PipeFlowScene, false);
 game.scene.add(LightTrailsScene.KEY, LightTrailsScene, false);
