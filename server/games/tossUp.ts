@@ -5,12 +5,13 @@ import {
   TOSS_UP,
   layoutPuzzle,
   normalizeAnswer,
-  type TossUpGuess,
   type TossUpHostView,
   type TossUpInput,
   type TossUpPhase,
   type TossUpPlayerView,
 } from '../../shared/games/tossUp';
+import type { ShownAnswer } from '../../shared/everyoneAnswers';
+import { EveryoneAnswers } from './everyoneAnswers';
 import { PUZZLE_RESULT_MS, ROUND_SCORES_MS } from '../../shared/timing';
 import type { GameContext, MiniGame, MiniGameDefinition } from './MiniGame';
 
@@ -27,6 +28,8 @@ const REVEAL_INTERVAL_MS = 2_000;
 const ANSWER_MS = 45_000;
 /** Pause after a wrong answer before letters start appearing again. */
 const WRONG_PAUSE_MS = 2_500;
+/** …and longer for each more there is to read. */
+const MORE_WRONG_MS = 700;
 /** Last chance to buzz once every letter is showing. */
 const FULL_BOARD_GRACE_MS = 5_000;
 
@@ -82,16 +85,24 @@ class TossUp implements MiniGame {
   private lockedOut = new Set<string>();
   /** Points each player has earned in this game (shown on the round scores screen). */
   private gamePoints = new Map<string, number>();
-  private buzzerId: string | null = null;
-  private lastGuess: TossUpGuess | null = null;
-  private solvedBy: string | null = null;
+  private readonly buzz: EveryoneAnswers;
+  private answers: ShownAnswer[] = [];
+  private shares = new Map<string, number>();
   private phaseEndsAt = 0;
   private timer: NodeJS.Timeout | null = null;
 
   constructor(
     private readonly ctx: GameContext,
     private readonly totalPuzzles: number,
-  ) {}
+    private readonly tickets = false,
+  ) {
+    this.buzz = new EveryoneAnswers(
+      ctx,
+      (id) => !this.lockedOut.has(id),
+      () => this.syncAll(),
+      () => this.allIn(),
+    );
+  }
 
   start() {
     this.startPuzzle(0);
@@ -111,9 +122,8 @@ class TossUp implements MiniGame {
     this.puzzleIndex = index;
     this.puzzle = dealPuzzle();
     this.lockedOut.clear();
-    this.buzzerId = null;
-    this.lastGuess = null;
-    this.solvedBy = null;
+    this.answers = [];
+    this.shares.clear();
 
     const positions: string[] = [];
     this.puzzle.lines.forEach((line, l) => {
@@ -132,7 +142,6 @@ class TossUp implements MiniGame {
   /** Continue showing letters after `delayMs`. */
   private resumeRevealing(delayMs: number) {
     this.phase = 'revealing';
-    this.buzzerId = null;
     this.schedule(delayMs, () => this.revealNext());
     this.syncAll();
   }
@@ -145,83 +154,81 @@ class TossUp implements MiniGame {
       this.schedule(REVEAL_INTERVAL_MS, () => this.revealNext());
     } else {
       // Every letter is showing; give one last chance to buzz.
-      this.schedule(FULL_BOARD_GRACE_MS, () => this.finishPuzzle(null));
+      this.schedule(FULL_BOARD_GRACE_MS, () => this.finishPuzzle(false));
     }
     this.syncAll();
   }
 
   onInput(playerId: string, raw: unknown) {
     const input = raw as TossUpInput;
-    if (input?.type === 'buzz') this.buzz(playerId);
-    else if (input?.type === 'answer' && typeof input.text === 'string') this.answer(playerId, input.text);
+    if (input?.type === 'buzz') this.buzzIn(playerId);
+    if (this.phase !== 'buzzed') return;
+    if (input?.type === 'answer' && typeof input.text === 'string') this.buzz.answer(playerId, input.text.trim().slice(0, 80));
+    else if (input?.type === 'wait') this.buzz.wait(playerId);
+    else if (input?.type === 'think') this.buzz.think(playerId);
   }
 
-  /** Giving up: out of this puzzle, as if they'd buzzed and got it wrong (without the guess shown). */
+  /** Giving up: out of this puzzle; or if they've buzzed, that's a wrong answer. */
   giveUp(playerId: string) {
     if (!this.canGiveUp(playerId)) return;
-    if (this.phase === 'buzzed') return this.wrongAnswer(playerId, '');
+    if (this.phase === 'buzzed') return this.buzz.answer(playerId, '');
     this.lockedOut.add(playerId);
     const stillIn = this.ctx.players().filter((p) => p.connected && !this.lockedOut.has(p.id));
-    if (stillIn.length === 0) this.finishPuzzle(null);
+    if (stillIn.length === 0) this.finishPuzzle(false);
     else this.syncAll();
   }
 
   /** Before anyone's buzzed (or while answering yourself), and not already out. */
   private canGiveUp(playerId: string) {
     if (this.lockedOut.has(playerId)) return false;
-    return this.phase === 'intro' || this.phase === 'revealing' || (this.phase === 'buzzed' && this.buzzerId === playerId);
+    return this.phase === 'intro' || this.phase === 'revealing' || (this.phase === 'buzzed' && this.buzz.buzzerId === playerId && this.buzz.replyOf(playerId) === 'thinking');
   }
 
-  private buzz(playerId: string) {
+  private buzzIn(playerId: string) {
     // First buzz wins; the server decides, so ties can't happen.
     if (this.phase !== 'revealing' || this.lockedOut.has(playerId)) return;
     this.phase = 'buzzed';
-    this.buzzerId = playerId;
-    this.lastGuess = null;
-    this.schedule(ANSWER_MS, () => this.wrongAnswer(playerId, ''));
+    this.answers = [];
+    this.buzz.open(playerId);
+    this.schedule(ANSWER_MS, () => this.allIn());
     this.syncAll();
   }
 
-  private answer(playerId: string, text: string) {
-    if (this.phase !== 'buzzed' || this.buzzerId !== playerId) return;
-    const guess = text.trim().slice(0, 80);
-    if (normalizeAnswer(guess) === normalizeAnswer(this.puzzle.text)) {
-      this.lastGuess = { playerId, name: this.nameOf(playerId), text: guess, correct: true };
-      this.ctx.addScore(playerId, this.value);
-      this.gamePoints.set(playerId, (this.gamePoints.get(playerId) ?? 0) + this.value);
-      this.finishPuzzle(playerId);
-    } else {
-      this.wrongAnswer(playerId, guess);
+  /** Every answer's in, or time's up: mark them all together. */
+  private allIn() {
+    const wanted = normalizeAnswer(this.puzzle.text);
+    const { answers, shares } = this.buzz.close(this.value, (text) => normalizeAnswer(text) === wanted);
+    this.answers = answers;
+    if (shares.size) {
+      this.shares = shares;
+      for (const a of answers) {
+        if (!a.points) continue;
+        this.ctx.addScore(a.playerId, a.points);
+        this.gamePoints.set(a.playerId, (this.gamePoints.get(a.playerId) ?? 0) + a.points);
+      }
+      return this.finishPuzzle(true);
     }
-  }
-
-  /** Wrong answer or ran out of time: that player is locked out of this puzzle. */
-  private wrongAnswer(playerId: string, guess: string) {
-    this.lockedOut.add(playerId);
-    this.lastGuess = { playerId, name: this.nameOf(playerId), text: guess, correct: false };
-
+    // Nobody had it: everyone who answered is out, and it carries on for anyone who waited.
+    for (const a of answers) this.lockedOut.add(a.playerId);
     const stillIn = this.ctx.players().filter((p) => p.connected && !this.lockedOut.has(p.id));
     if (stillIn.length === 0) {
-      this.finishPuzzle(null);
+      this.finishPuzzle(false);
     } else if (this.hiddenOrder.length === 0) {
       // Board is already full: just reopen buzzing for the grace period.
       this.phase = 'revealing';
-      this.buzzerId = null;
-      this.schedule(FULL_BOARD_GRACE_MS, () => this.finishPuzzle(null));
+      this.schedule(FULL_BOARD_GRACE_MS, () => this.finishPuzzle(false));
       this.syncAll();
     } else {
-      this.resumeRevealing(WRONG_PAUSE_MS);
+      this.resumeRevealing(WRONG_PAUSE_MS + MORE_WRONG_MS * (answers.length - 1));
     }
   }
 
-  private finishPuzzle(solvedBy: string | null) {
-    this.solvedBy = solvedBy;
-    this.buzzerId = null;
+  private finishPuzzle(solved: boolean) {
     this.hidden.clear();
     this.hiddenOrder = [];
-    this.phase = solvedBy ? 'solved' : 'unsolved';
+    this.phase = solved ? 'solved' : 'unsolved';
 
-    this.ctx.puzzleOver?.(this.ctx.players().map((p) => ({ id: p.id, share: p.id === solvedBy ? 1 : 0, did: { amount: p.id === solvedBy ? 1 : 0, of: 'solved' } })));
+    this.ctx.puzzleOver?.(this.ctx.players().map((p) => ({ id: p.id, share: this.shares.get(p.id) ?? 0, did: { amount: this.shares.has(p.id) ? 1 : 0, of: 'solved' } })));
     const isLast = this.puzzleIndex >= this.totalPuzzles - 1;
     this.schedule(PUZZLE_RESULT_MS, () => {
       if (!isLast) return this.startPuzzle(this.puzzleIndex + 1);
@@ -257,10 +264,9 @@ class TossUp implements MiniGame {
       value: this.value,
       category: this.puzzle.category,
       lines: this.maskedLines(),
-      buzzerId: this.buzzerId,
+      buzzerId: this.buzz.buzzerId,
       msLeft: this.msLeft(),
-      lastGuess: this.lastGuess,
-      solvedBy: this.solvedBy,
+      answers: this.answers,
       players: this.ctx.players().map((p) => ({
         id: p.id,
         name: p.name,
@@ -268,6 +274,7 @@ class TossUp implements MiniGame {
         score: p.score,
         lockedOut: this.lockedOut.has(p.id),
         gamePoints: this.gamePoints.get(p.id) ?? 0,
+        reply: this.buzz.replyOf(p.id),
       })),
     };
     this.ctx.sendHost(view);
@@ -277,6 +284,8 @@ class TossUp implements MiniGame {
     const player = this.ctx.players().find((p) => p.id === playerId);
     if (!player) return;
     const lockedOut = this.lockedOut.has(playerId);
+    const { buzzerId } = this.buzz;
+    const reply = this.buzz.replyOf(playerId);
     const view: TossUpPlayerView = {
       phase: this.phase,
       puzzleNumber: this.puzzleIndex + 1,
@@ -288,11 +297,14 @@ class TossUp implements MiniGame {
       score: player.score,
       gamePoints: this.gamePoints.get(playerId) ?? 0,
       canBuzz: this.phase === 'revealing' && !lockedOut,
-      answering: this.phase === 'buzzed' && this.buzzerId === playerId,
+      answering: buzzerId === playerId && reply === 'thinking',
       lockedOut,
-      buzzerName: this.buzzerId ? this.nameOf(this.buzzerId) : null,
-      lastGuess: this.lastGuess,
-      solvedByName: this.solvedBy ? this.nameOf(this.solvedBy) : null,
+      buzzerName: buzzerId ? this.nameOf(buzzerId) : null,
+      answers: this.answers,
+      reply: buzzerId === playerId ? null : reply,
+      myAnswer: this.buzz.textOf(playerId),
+      gotPoints: this.answers.find((a) => a.playerId === playerId)?.points ?? 0,
+      tickets: this.tickets,
       canGiveUp: this.canGiveUp(playerId),
     };
     this.ctx.sendPlayer(playerId, view);
@@ -304,6 +316,7 @@ class TossUp implements MiniGame {
   }
 
   dispose() {
+    this.buzz.stop();
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
   }
@@ -311,7 +324,7 @@ class TossUp implements MiniGame {
 
 export const tossUp: MiniGameDefinition = {
   info: TOSS_UP,
-  create: (ctx, _modeId, options) => new TossUp(ctx, options.puzzles),
+  create: (ctx, _modeId, options) => new TossUp(ctx, options.puzzles, options.tickets),
 };
 
 /** For tests and tooling. */

@@ -1,4 +1,4 @@
-import { frameCells, hexCentre, initialsScale, type BlockbustersInput, type BlockbustersPlayerView, type Team } from '../../../shared/games/blockbusters';
+import { GOLD_COLS, GOLD_ROWS, frameCells, hexCentre, initialsScale, type BlockbustersInput, type BlockbustersPlayerView, type Team } from '../../../shared/games/blockbusters';
 import { h } from '../dom';
 import type { Controller } from '../main';
 
@@ -34,7 +34,7 @@ export function createBlockbusters(root: HTMLElement, send: (input: unknown) => 
       onsubmit: (e) => {
         e.preventDefault();
         const text = inputEl.value.trim();
-        if (!text || view?.phase !== 'answer' || !view.isBuzzer) return;
+        if (!text || !(goldTurn() ? view!.gold!.current !== null : view?.phase === 'answer' && view.isBuzzer)) return;
         send({ type: 'answer', text } satisfies BlockbustersInput);
         inputEl.value = '';
       },
@@ -42,21 +42,38 @@ export function createBlockbusters(root: HTMLElement, send: (input: unknown) => 
     inputEl,
     h('button', { type: 'submit' }, 'Answer'),
   );
+  const passBtn = h('button', { class: 'secondary', type: 'button', onclick: () => send({ type: 'pass' } satisfies BlockbustersInput) }, 'Pass');
+  const goldPlay = h('span');
+  const goldKeep = h('span');
+  const offerEl = h(
+    'div',
+    { class: 'bb-offer' },
+    h('button', { class: 'bb-gold', type: 'button', onclick: () => send({ type: 'gold', play: true } satisfies BlockbustersInput) }, goldPlay),
+    h('button', { class: 'secondary', type: 'button', onclick: () => send({ type: 'gold', play: false } satisfies BlockbustersInput) }, goldKeep),
+  );
+  const rulesEl = h('div', { class: 'bb-rules' });
+  /** Gold Rush: the hexagon just tapped, so the box (and the keyboard) opens with the tap. */
+  let tapped: number | null = null;
   const statusEl = h('div', { class: 'tu-status' });
-  root.append(h('div', { class: 'bb' }, h('div', { class: 'wr-top' }, headerEl, timerEl, teamEl), boardEl, letterEl, questionEl, buzzBtn, answerForm, statusEl));
+  root.append(h('div', { class: 'bb' }, h('div', { class: 'wr-top' }, headerEl, timerEl, teamEl), boardEl, letterEl, questionEl, buzzBtn, answerForm, passBtn, rulesEl, offerEl, statusEl));
 
   boardEl.addEventListener('pointerdown', (e) => {
     const hex = (e.target as HTMLElement).closest<HTMLElement>('.bb-hex.pickable');
     if (!hex || !canPick()) return;
     e.preventDefault();
     send({ type: 'pick', index: Number(hex.dataset.index) } satisfies BlockbustersInput);
+    if (!goldTurn()) return;
+    tapped = Number(hex.dataset.index);
+    renderGold(view!);
   });
   buzzBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     if (canBuzz()) send({ type: 'buzz' } satisfies BlockbustersInput);
   });
 
-  const canPick = () => view?.phase === 'pick' && view.myTeam === view.control;
+  /** Gold Rush is on, and it's this player's to play. */
+  const goldTurn = () => view?.phase === 'goldRush' && !!view.myGold;
+  const canPick = () => (goldTurn() ? view!.gold!.current === null && tapped === null : view?.phase === 'pick' && view.myTeam === view.control);
   const canBuzz = () => view?.phase === 'question' && !!view.myTeam && !view.lockedOut.includes(view.myTeam);
 
   function setStatus(text: string, kind: '' | 'good' | 'bad' = '') {
@@ -70,12 +87,17 @@ export function createBlockbusters(root: HTMLElement, send: (input: unknown) => 
    * by the board's edge), so the bands follow the hexagons' edges; between them the lines are dark.
    */
   function renderBoard(v: BlockbustersPlayerView) {
+    const gold = v.gold?.hexes.length ? v.gold : null;
+    const { cols, rows } = gold ? { cols: GOLD_COLS, rows: GOLD_ROWS } : v;
+    const hexes = gold ? gold.hexes.map((x) => ({ letter: x.letter, owner: x.state === 'free' ? null : x.state })) : v.hexes;
+    const current = gold ? gold.current : v.current;
+    const path = gold ? gold.path : v.winningPath;
     const padRatio = 0.42;
     const width = Math.min(window.innerWidth, 520) - 40;
-    const r = width / (1.5 * v.cols + 0.5 + padRatio * 2);
+    const r = width / (1.5 * cols + 0.5 + padRatio * 2);
     const pad = r * padRatio;
     const hexH = Math.sqrt(3) * r;
-    const height = hexH * (v.rows + 0.5) + pad * 2;
+    const height = hexH * (rows + 0.5) + pad * 2;
     boardEl.style.width = `${width}px`;
     boardEl.style.height = `${height}px`;
     const pickable = canPick();
@@ -84,16 +106,17 @@ export function createBlockbusters(root: HTMLElement, send: (input: unknown) => 
       el.style.cssText = `left:${pad + x - r}px;top:${pad + y - hexH / 2}px;width:${2 * r}px;height:${hexH}px;font-size:${r * fontScale}px`;
       return el;
     };
-    const place = (el: HTMLElement, i: number) => placeAt(el, i % v.cols, Math.floor(i / v.cols), initialsScale(v.hexes[i].letter));
+    const place = (el: HTMLElement, i: number) => placeAt(el, i % cols, Math.floor(i / cols), initialsScale(hexes[i].letter));
+    const ring = (team: Team) => (!gold ? team : team === 'white' ? 'gold' : 'black');
     boardEl.replaceChildren(
-      ...frameCells(v.cols, v.rows).map((cell) => placeAt(h('div', { class: `bb-ring ${cell.team}` }), cell.col, cell.row)),
-      ...v.hexes.map((_, i) => place(h('div', { class: 'bb-hex-back' }), i)),
-      ...v.hexes.map((hex, i) => {
+      ...frameCells(cols, rows).map((cell) => placeAt(h('div', { class: `bb-ring ${ring(cell.team)}` }), cell.col, cell.row)),
+      ...hexes.map((_, i) => place(h('div', { class: 'bb-hex-back' }), i)),
+      ...hexes.map((hex, i) => {
         const cls = ['bb-hex'];
         if (hex.owner) cls.push(hex.owner);
         else if (pickable) cls.push('pickable');
-        if (i === v.current && !hex.owner) cls.push('current');
-        if (v.winningPath.includes(i)) cls.push('path');
+        if (i === current && !hex.owner) cls.push('current');
+        if (path.includes(i)) cls.push('path');
         const el = place(h('div', { class: cls.join(' ') }, hex.letter), i);
         el.dataset.index = String(i);
         return el;
@@ -105,9 +128,14 @@ export function createBlockbusters(root: HTMLElement, send: (input: unknown) => 
     if (!view) return;
     const v = view;
     const amBuzzer = v.isBuzzer;
-    headerEl.textContent = `Board ${v.board}/${v.totalBoards}`;
+    headerEl.textContent = `Game ${v.board}  ·  ${v.wins.red}–${v.wins.white}`;
     teamEl.textContent = v.myTeam ? `${TEAM_NAME[v.myTeam]} ${v.myTeam === 'red' ? '↕' : '↔'}` : 'Watching';
     teamEl.className = `bb-team ${v.myTeam ?? ''}`;
+
+    const inGold = v.gold !== null && v.phase !== 'gameEnd';
+    offerEl.hidden = rulesEl.hidden = !inGold || v.phase !== 'goldOffer';
+    passBtn.hidden = true;
+    if (inGold) return renderGold(v);
 
     const asking = v.phase === 'question' || v.phase === 'answer' || v.phase === 'result';
     renderBoard(v);
@@ -150,11 +178,56 @@ export function createBlockbusters(root: HTMLElement, send: (input: unknown) => 
         break;
       case 'boardEnd':
         if (!v.winner) setStatus('The board is full: no winner this time.');
-        else setStatus(v.winner === mine ? `Your team linked ${TEAM_GOAL[v.winner]}! You win the board.` : `${TEAM_NAME[v.winner]} wins the board.`, v.winner === mine ? 'good' : 'bad');
+        else setStatus(v.winner === mine ? `Your team linked ${TEAM_GOAL[v.winner]}! You win game ${v.board}.` : `${TEAM_NAME[v.winner]} wins game ${v.board}.`, v.winner === mine ? 'good' : 'bad');
         break;
       case 'gameEnd':
         setStatus(`Round scores: you got +${v.gamePoints.toLocaleString()} this round. Look at the TV!`, 'good');
         break;
+    }
+  }
+
+  function renderGold(v: BlockbustersPlayerView) {
+    const g = v.gold!;
+    const mine = v.myGold;
+    const us = v.myTeam === g.team;
+    headerEl.textContent = 'Gold Rush';
+    buzzBtn.hidden = true;
+    renderBoard(v);
+    const index = v.phase === 'goldRush' ? (g.current ?? (mine ? tapped : null)) : null;
+    const typing = goldTurn() && index !== null;
+    boardEl.hidden = v.phase === 'goldOffer' || typing;
+    letterEl.hidden = index === null;
+    if (index !== null) {
+      letterEl.textContent = g.hexes[index].letter;
+      letterEl.style.fontSize = `${Math.round(60 * initialsScale(g.hexes[index].letter))}px`;
+    }
+    questionEl.hidden = index === null;
+    readEl.textContent = g.clue ?? '';
+    unreadEl.textContent = '';
+    passBtn.hidden = !typing;
+    if (answerForm.hidden === typing) inputEl.value = '';
+    answerForm.hidden = !typing;
+    if (typing && document.activeElement !== inputEl) inputEl.focus();
+
+    if (v.phase === 'goldOffer') {
+      goldPlay.textContent = `Play for ${g.play}`;
+      goldKeep.textContent = `Keep ${g.keep}`;
+      offerEl.hidden = !mine;
+      rulesEl.replaceChildren(
+        h('strong', {}, 'Double or nothing!'),
+        h('p', {}, `Cross the gold board, left to right, in 60 seconds. ${us ? 'You each have' : `${TEAM_NAME[g.team]} have`} ${g.keep} tickets.`),
+        h('p', {}, `Win and it's ${g.play} each. Lose and it's 0: everyone on the team gets nothing from this match.`),
+      );
+      setStatus(mine ? "You got the most right, so it's up to you." : `${g.player.name} is deciding for ${us ? 'your team' : TEAM_NAME[g.team]}…`, mine ? 'good' : '');
+    } else if (v.phase === 'goldRush') {
+      const last = g.last ? `${g.last.right ? '✓' : '✗'} ${g.last.answer}` : '';
+      if (typing) setStatus('Type the whole answer, or pass.');
+      else if (last) setStatus(mine ? `${last}. Pick another!` : last, g.last!.right ? 'good' : 'bad');
+      else setStatus(mine ? 'Tap a hexagon. Get across, left to right!' : `${g.player.name} is playing for ${g.play} each!`, 'good');
+    } else {
+      const each = us ? 'You each get' : `${TEAM_NAME[g.team]} each get`;
+      const why = g.result === 'time' ? 'Out of time.' : "There's no way across.";
+      setStatus(g.result === 'won' ? `Across! ${each} ${g.play} tickets.` : `${why} ${each} nothing from this match.`, g.result === 'won' ? 'good' : 'bad');
     }
   }
 
@@ -171,15 +244,16 @@ export function createBlockbusters(root: HTMLElement, send: (input: unknown) => 
   function tick() {
     if (!view) return;
     const secs = Math.max(0, Math.ceil((phaseEndsAt - performance.now()) / 1000));
-    const timed = ['pick', 'question', 'answer'].includes(view.phase);
+    const timed = ['pick', 'question', 'answer', 'goldOffer', 'goldRush'].includes(view.phase);
     timerEl.textContent = timed ? `${secs}s` : '';
-    timerEl.classList.toggle('low', timed && secs <= 3);
+    timerEl.classList.toggle('low', timed && secs <= (view.phase === 'goldRush' ? 10 : 3));
   }
   const interval = setInterval(tick, 200);
 
   return {
     update(raw) {
       view = raw as BlockbustersPlayerView;
+      tapped = null;
       viewAt = performance.now();
       phaseEndsAt = performance.now() + view.msLeft;
       render();

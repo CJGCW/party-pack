@@ -1,6 +1,8 @@
+import { nameList } from '../../../shared/everyoneAnswers';
 import { CONUNDRUM_LETTERS, type ConundrumInput, type ConundrumPlayerView } from '../../../shared/games/conundrum';
 import { h } from '../dom';
 import type { Controller } from '../main';
+import { createReplyChoice } from './replyChoice';
 
 /**
  * The scrambled letters and a buzzer. Shuffle them while you think; buzz, and the buzzer gives way
@@ -15,6 +17,8 @@ export function createConundrum(root: HTMLElement, send: (input: unknown) => voi
   let spelt: number[] = [];
   /** Handed in, waiting to hear. */
   let sent = false;
+  /** Someone else buzzed, and we're spelling an answer of our own. */
+  let replying = false;
 
   const headerEl = h('span');
   const timerEl = h('span', { class: 'wr-timer' });
@@ -28,10 +32,25 @@ export function createConundrum(root: HTMLElement, send: (input: unknown) => voi
   const clearBtn = h('button', { class: 'secondary', type: 'button' }, 'Clear') as HTMLButtonElement;
   const doneBtn = h('button', { class: 'ra-submit', type: 'button' }, 'That’s it!') as HTMLButtonElement;
   const buttonsEl = h('div', { class: 'ra-buttons cn-buttons' }, shuffleBtn, clearBtn, doneBtn);
+  const choice = createReplyChoice({
+    answer() {
+      if (!view?.reply) return;
+      replying = true;
+      sent = false;
+      spelt = [];
+      if (view.reply !== 'thinking') send({ type: 'think' } satisfies ConundrumInput);
+      render();
+    },
+    wait() {
+      replying = false;
+      send({ type: 'wait' } satisfies ConundrumInput);
+      render();
+    },
+  });
 
-  root.append(h('div', { class: 'ra lw cn' }, h('div', { class: 'wr-top' }, headerEl, timerEl, scoreEl), wordEl, statusEl, lettersEl, meaningEl, buzzBtn, buttonsEl));
+  root.append(h('div', { class: 'ra lw cn' }, h('div', { class: 'wr-top' }, headerEl, timerEl, scoreEl), wordEl, statusEl, lettersEl, meaningEl, buzzBtn, buttonsEl, choice.el));
 
-  const spelling = () => !!view?.answering && !sent;
+  const spelling = () => (!!view?.answering || replying) && !sent;
 
   buzzBtn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
@@ -69,8 +88,9 @@ export function createConundrum(root: HTMLElement, send: (input: unknown) => voi
   });
   doneBtn.addEventListener('click', () => {
     if (!spelling() || spelt.length < CONUNDRUM_LETTERS) return;
-    sent = true;
     send({ type: 'answer', word: spelt.map((i) => view!.letters[i]).join('') } satisfies ConundrumInput);
+    if (replying) replying = false;
+    else sent = true;
     render();
   });
 
@@ -90,7 +110,9 @@ export function createConundrum(root: HTMLElement, send: (input: unknown) => voi
       puzzleKey = v.puzzleNumber;
       order = Array.from({ length: CONUNDRUM_LETTERS }, (_, i) => i);
     }
-    if (!v.answering) {
+    if (!v.reply) replying = false;
+    const open = v.answering || replying;
+    if (!open) {
       spelt = [];
       sent = false;
     }
@@ -116,33 +138,40 @@ export function createConundrum(root: HTMLElement, send: (input: unknown) => voi
         return el;
       }),
     );
-    wordEl.hidden = !v.answering && v.phase !== 'reveal';
+    wordEl.hidden = !open && v.phase !== 'reveal';
     const d = v.phase === 'reveal' ? v.answer?.definition : null;
     meaningEl.textContent = d ? `${v.answer!.word.toLowerCase()} (${d.partOfSpeech}): ${d.text}` : '';
 
-    buzzBtn.hidden = v.answering || v.phase === 'reveal' || v.phase === 'gameEnd';
+    choice.update(v, replying, "you'll get more time.");
+    buzzBtn.hidden = v.answering || v.reply !== null || v.phase === 'reveal' || v.phase === 'gameEnd';
     buzzBtn.disabled = !v.canBuzz;
     buttonsEl.hidden = v.phase !== 'solve' && v.phase !== 'buzzed';
-    clearBtn.hidden = doneBtn.hidden = !v.answering;
+    clearBtn.hidden = doneBtn.hidden = !open;
     clearBtn.disabled = !spelling() || spelt.length === 0;
     doneBtn.disabled = !spelling() || spelt.length < CONUNDRUM_LETTERS;
 
-    const guess = v.lastGuess;
-    const wrong = guess && !guess.correct ? guess : null;
+    const wrong = v.answers.filter((a) => !a.correct);
+    const right = v.answers.filter((a) => a.correct);
     if (v.phase === 'ready') setStatus('Finger on the buzzer…');
     else if (v.phase === 'solve') {
       if (v.out) setStatus('You’re out for this one.', 'bad');
-      else if (wrong) setStatus(wrong.text ? `${wrong.name} said ${wrong.text}. No! Buzz in!` : `${wrong.name} ran out of time. Buzz in!`);
+      else if (wrong.length > 1) setStatus(`${nameList(wrong.map((a) => a.name))} got it wrong. Buzz in!`);
+      else if (wrong.length) setStatus(wrong[0].text ? `${wrong[0].name} said ${wrong[0].text}. No! Buzz in!` : `${wrong[0].name} ran out of time. Buzz in!`);
       else setStatus('Buzz when you see the word!');
-    } else if (v.phase === 'buzzed') setStatus(v.answering ? 'Spell it out!' : `${v.buzzerName} buzzed…`, v.answering ? 'good' : '');
-    else if (v.phase === 'reveal') setStatus(v.points ? `You got it! +${v.points}` : v.solvedByName ? `${v.solvedByName} got it!` : 'Nobody got it.', v.points ? 'good' : '');
+    } else if (v.phase === 'buzzed') {
+      if (open) setStatus('Spell it out!', 'good');
+      else if (v.reply === 'answered') setStatus(`You said ${v.myAnswer}`, 'good');
+      else if (v.reply || v.out) setStatus(`${v.buzzerName} buzzed!`);
+      else setStatus(v.myAnswer ? `You said ${v.myAnswer}. Waiting for the others…` : 'Waiting for the others…');
+    }
+    else if (v.phase === 'reveal') setStatus(v.points ? `You got it! +${v.points}` : right.length ? `${nameList(right.map((a) => a.name))} got it!` : 'Nobody got it.', v.points ? 'good' : '');
     else setStatus(`Round scores: you got +${v.gamePoints.toLocaleString()} this round. Look at the TV!`, 'good');
   }
 
   function tick() {
     if (!view) return;
     const secs = Math.max(0, Math.ceil((phaseEndsAt - performance.now()) / 1000));
-    const timed = view.answering || (view.phase === 'solve' && !view.out);
+    const timed = view.answering || view.reply !== null || (view.phase === 'solve' && !view.out);
     timerEl.textContent = timed ? `${secs}s` : '';
     timerEl.classList.toggle('low', timed && secs <= 5);
   }

@@ -1,12 +1,16 @@
+import { nameList } from '../../../shared/everyoneAnswers';
 import { HIDDEN, type TossUpInput, type TossUpPlayerView } from '../../../shared/games/tossUp';
 import { h } from '../dom';
 import type { Controller } from '../main';
+import { createReplyChoice } from './replyChoice';
 
 export function createTossUp(root: HTMLElement, send: (input: unknown) => void): Controller {
   let view: TossUpPlayerView | null = null;
   let phaseEndsAt = 0;
   /** Set when we've just tapped BUZZ and are waiting to hear if we got it. */
   let buzzPending = false;
+  /** Someone else buzzed, and we're typing an answer of our own. */
+  let replying = false;
   let statusKey = '';
 
   const headerEl = h('span');
@@ -35,12 +39,29 @@ export function createTossUp(root: HTMLElement, send: (input: unknown) => void):
         if (!answerInput.value.trim()) return;
         send({ type: 'answer', text: answerInput.value } satisfies TossUpInput);
         answerInput.disabled = true;
+        if (replying) answerInput.blur();
+        replying = false;
       },
     },
-    timerEl,
     answerInput,
     h('button', { type: 'submit' }, 'Solve'),
   );
+
+  const choice = createReplyChoice({
+    answer() {
+      if (!view?.reply) return;
+      replying = true;
+      if (view.reply !== 'thinking') send({ type: 'think' } satisfies TossUpInput);
+      showAnswerBox();
+      render();
+    },
+    wait() {
+      replying = false;
+      answerInput.blur();
+      send({ type: 'wait' } satisfies TossUpInput);
+      render();
+    },
+  });
 
   // Show the answer box immediately on tap: phones only open the keyboard when
   // focus happens inside the tap itself, not after the server replies.
@@ -61,7 +82,9 @@ export function createTossUp(root: HTMLElement, send: (input: unknown) => void):
       boardEl,
       statusEl,
       buzzButton,
+      timerEl,
       answerForm,
+      choice.el,
     ),
   );
 
@@ -104,37 +127,41 @@ export function createTossUp(root: HTMLElement, send: (input: unknown) => void):
     if (buzzPending && view.phase !== 'revealing' && !view.answering) buzzPending = false;
     if (view.answering) buzzPending = false;
 
-    const answeringNow = view.answering || buzzPending;
+    if (view.reply === null) replying = false;
+    const answeringNow = view.answering || buzzPending || replying;
     if (answeringNow && answerForm.hidden) showAnswerBox();
     answerForm.hidden = !answeringNow;
-    buzzButton.hidden = answeringNow;
+    choice.update(view, replying, "you'll keep getting clues.");
+    buzzButton.hidden = answeringNow || view.reply !== null;
     buzzButton.disabled = !view.canBuzz;
+    timerEl.hidden = !view.answering && !view.reply;
 
     // Status line: only rewrite it when the situation changes.
-    const key = `${view.puzzleNumber}|${view.phase}|${view.lockedOut}|${view.lastGuess?.playerId ?? ''}|${view.buzzerName ?? ''}`;
+    const key = `${view.puzzleNumber}|${view.phase}|${view.lockedOut}|${view.answers.length}|${view.buzzerName ?? ''}|${view.answering}|${view.reply}|${view.myAnswer}|${replying}`;
     if (key === statusKey) return;
     statusKey = key;
 
-    const guess = view.lastGuess;
+    const { answers } = view;
+    const right = answers.filter((a) => a.correct);
+    const said = view.myAnswer.toUpperCase();
     switch (view.phase) {
       case 'intro':
         setStatus(`Get ready! Worth ${view.value.toLocaleString()} points.`);
         break;
       case 'revealing':
-        if (view.lockedOut) setStatus("Wrong answer. You're out for this puzzle.", 'bad');
-        else if (guess && !guess.correct) setStatus(`${guess.name} got it wrong. Buzz in!`);
+        if (view.lockedOut) setStatus("You're out for this puzzle.", 'bad');
+        else if (answers.length) setStatus(`${nameList(answers.map((a) => a.name))} got it wrong. Buzz in!`);
         else setStatus('Buzz in when you know it!');
         break;
       case 'buzzed':
-        setStatus(view.answering ? 'Your answer:' : `${view.buzzerName} is answering…`);
+        if (view.answering || replying) setStatus('Your answer:');
+        else if (view.reply === 'answered') setStatus(`You said ${said}`, 'good');
+        else if (view.reply) setStatus(`${view.buzzerName} buzzed in!`);
+        else if (view.lockedOut) setStatus(`${view.buzzerName} is answering…`);
+        else setStatus(said ? `You said ${said}. Waiting for the others…` : 'Waiting for the others…');
         break;
       case 'solved':
-        setStatus(
-          guess?.correct && view.solvedByName
-            ? `${view.solvedByName} solved it! ${guess.text.toUpperCase()}`
-            : `${view.solvedByName} solved it!`,
-          'good',
-        );
+        setStatus(view.gotPoints ? `You got it! +${view.gotPoints.toLocaleString()}` : `${nameList(right.map((a) => a.name))} solved it!`, 'good');
         break;
       case 'unsolved':
         setStatus('Nobody solved it.');
@@ -146,9 +173,9 @@ export function createTossUp(root: HTMLElement, send: (input: unknown) => void):
   }
 
   function tick() {
-    if (!view || answerForm.hidden) return;
+    if (!view || view.phase !== 'buzzed') return;
     const secs = Math.max(0, Math.ceil((phaseEndsAt - performance.now()) / 1000));
-    timerEl.textContent = view.answering ? `${secs}s` : '';
+    timerEl.textContent = view.answering || view.reply ? `${secs}s` : '';
     timerEl.classList.toggle('low', secs <= 5);
   }
   const interval = setInterval(tick, 200);

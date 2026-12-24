@@ -2,6 +2,7 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   BLOCKBUSTERS,
+  WINS_NEEDED,
   boardSize,
   winningPath,
   type BlockbustersHex,
@@ -9,6 +10,7 @@ import {
   type BlockbustersInput,
   type BlockbustersPhase,
   type BlockbustersPlayerView,
+  type GoldView,
   type Team,
 } from '../../shared/games/blockbusters';
 import { TRIVIA } from '../../shared/games/trivia';
@@ -16,8 +18,9 @@ import type { GameInfo } from '../../shared/protocol';
 import { potOf } from '../../shared/tickets/tickets';
 import { ROUND_SCORES_MS } from '../../shared/timing';
 import { config } from '../config';
+import { answerInitials, isRightAnswer, shownAnswer } from './blockbusters/answers';
+import { GoldRush } from './goldRush';
 import type { GameContext, MiniGame, MiniGameDefinition } from './MiniGame';
-import { matchAnswer } from './pickEm';
 import { loadQuestionFile, shuffle, type Question } from './questions';
 
 /** Time for the team in control to pick a hexagon (then one is picked for them). */
@@ -38,46 +41,17 @@ const QUESTIONS_PER_HEX = 2;
  */
 const CORRECT_POINTS = 100;
 const WIN_POINTS = 500;
-/** Tickets for everyone on the team for each game it wins: two win the match, and the whole pot. */
-const WIN_TICKETS = potOf(BLOCKBUSTERS.id).tickets! / 2;
+/** Tickets for everyone on the team for each game it wins: enough games to win the match win the whole pot. */
+const MATCH_TICKETS = potOf(BLOCKBUSTERS.id).tickets!;
+const WIN_TICKETS = MATCH_TICKETS / WINS_NEEDED;
+/** Gold Rush: time to take the offer (or they keep what they have), and to play it. */
+const OFFER_MS = 60_000;
+export const GOLD_MS = 60_000;
+const GOLD_END_MS = 7_000;
+/** How often to look for whoever's deciding having left. */
+const PRESENCE_CHECK_MS = 1_000;
 
 const other = (team: Team): Team => (team === 'red' ? 'white' : 'red');
-
-/** The answer as shown, and the other ways to type it ("Spider-Man | Spiderman"). */
-const answerParts = (answer: string) => answer.split('|').map((part) => part.trim()).filter(Boolean);
-
-/** The answer as shown (its first form). */
-export const shownAnswer = (answer: string) => answerParts(answer)[0] ?? answer;
-
-/**
- * The initials on an answer's hexagon: one letter per capitalised word ("Albert Einstein" -> AE),
- * skipping a leading "The" and small lower-case words ("Statue of Liberty" -> SL, "Vincent van
- * Gogh" -> VG). A word in capitals gives every letter ("DNA" -> DNA, "H2O" -> HO), and hyphens
- * split words ("X-Ray" -> XR).
- */
-export function answerInitials(answer: string): string {
-  const words = shownAnswer(answer).replace(/^(the|a|an)\s+/i, '').split(/[\s-]+/);
-  let initials = '';
-  for (const word of words) {
-    const clean = word.replace(/[^A-Za-z0-9]/g, '');
-    if (/^[A-Z0-9]{2,}$/.test(clean)) initials += clean.replace(/[0-9]/g, '');
-    else if (/^[A-Z]/.test(clean)) initials += clean[0];
-  }
-  return initials;
-}
-
-/** Ways to type an answer that count as right: any of its forms, with or without a leading "The" (the matcher forgives case, accents and small typos). */
-export function answerForms(answer: string): string[] {
-  const forms = new Set<string>();
-  for (const part of answerParts(answer)) {
-    forms.add(part);
-    forms.add(part.replace(/^(the|a|an)\s+/i, ''));
-  }
-  return [...forms];
-}
-
-/** Whether a typed answer is right. */
-export const isRightAnswer = (text: string, answer: string) => matchAnswer(text, [answerForms(answer)]) === 0;
 
 /** Each file in ./blockbusters is a bank (a mode): questions with one answer each, as Q: and A: lines. */
 const BANK_DIR = join(import.meta.dirname, 'blockbusters');
@@ -139,6 +113,11 @@ class Blockbusters implements MiniGame {
   private path: number[] = [];
   private wins: Record<Team, number> = { red: 0, white: 0 };
   private gamePoints = new Map<string, number>();
+  /** Right answers this match, and when each player got to that many (counting answers). */
+  private rights = new Map<string, { count: number; at: number }>();
+  private rightSoFar = 0;
+  private gold: { team: Team; playerId: string; rush: GoldRush | null; result: GoldView['result'] } | null = null;
+  private goldChecker: NodeJS.Timeout | null = null;
   private byLetter: Map<string, Question[]>;
   /** Questions already asked this game, so they don't come round again too soon. */
   private asked = new Set<Question>();
@@ -148,7 +127,7 @@ class Blockbusters implements MiniGame {
   constructor(
     private readonly ctx: GameContext,
     private readonly bankId: string,
-    private readonly totalBoards: number,
+    private readonly tickets = false,
   ) {
     this.byLetter = questionsByInitials(bankId);
   }
@@ -269,6 +248,7 @@ class Blockbusters implements MiniGame {
     const input = raw as BlockbustersInput;
     const team = this.teams.get(playerId);
     if (!input || !team) return;
+    if (this.gold) return this.goldInput(playerId, input);
 
     if (this.phase === 'pick' && input.type === 'pick' && team === this.control) {
       const hex = this.hexes[input.index];
@@ -318,6 +298,7 @@ class Blockbusters implements MiniGame {
     if (this.correct) {
       this.showWholeQuestion();
       this.award(this.buzzer!, CORRECT_POINTS);
+      this.rights.set(this.buzzer!, { count: (this.rights.get(this.buzzer!)?.count ?? 0) + 1, at: ++this.rightSoFar });
       this.hexes[this.current!].owner = team;
       this.control = team;
       const path = winningPath(
@@ -366,11 +347,106 @@ class Blockbusters implements MiniGame {
     }
     // Tickets are for games won, the same for the whole team.
     this.ctx.puzzleOver?.([...this.teams].map(([id, team]) => ({ id, share: 0, tickets: team === winner ? WIN_TICKETS : 0, did: { amount: team === winner ? 1 : 0, of: 'games won' } })));
-    const isLast = this.board >= this.totalBoards;
+    const won = !!winner && this.wins[winner] >= WINS_NEEDED;
     this.setPhase('boardEnd', BOARD_END_MS, () => {
-      if (!isLast) this.startBoard(this.board + 1);
-      else this.setPhase('gameEnd', ROUND_SCORES_MS, () => this.ctx.finish());
+      if (!won) this.startBoard(this.board + 1);
+      else if (this.tickets && this.hasPlayers(winner)) this.offerGold(winner);
+      else this.showScores();
     });
+  }
+
+  private showScores() {
+    this.setPhase('gameEnd', ROUND_SCORES_MS, () => this.ctx.finish());
+  }
+
+  // ---- Gold Rush -------------------------------------------------------------
+
+  private offerGold(team: Team) {
+    this.gold = { team, playerId: this.goldPlayer(team), rush: null, result: null };
+    this.watchGold();
+    this.setPhase('goldOffer', OFFER_MS, () => this.keepTickets());
+  }
+
+  /** The most right answers this match, the first to get that many, of whoever's still here. */
+  private goldPlayer(team: Team) {
+    const rank = (id: string) => this.rights.get(id) ?? { count: 0, at: Infinity };
+    const members = this.ctx.players().filter((p) => this.teams.get(p.id) === team);
+    const here = members.filter((p) => p.connected);
+    return (here.length ? here : members).sort((a, b) => rank(b.id).count - rank(a.id).count || (rank(a.id).at < rank(b.id).at ? -1 : 1))[0].id;
+  }
+
+  /** If whoever's playing leaves, the next one takes over (and the clock runs on). */
+  private watchGold() {
+    this.goldChecker = setTimeout(() => {
+      const gold = this.gold!;
+      if (!this.ctx.players().some((p) => p.id === gold.playerId && p.connected) && this.hasPlayers(gold.team)) {
+        gold.playerId = this.goldPlayer(gold.team);
+        this.syncAll();
+      }
+      this.watchGold();
+    }, PRESENCE_CHECK_MS);
+  }
+
+  private stopWatching() {
+    if (this.goldChecker) clearTimeout(this.goldChecker);
+    this.goldChecker = null;
+  }
+
+  private keepTickets() {
+    this.stopWatching();
+    this.showScores();
+  }
+
+  private goldInput(playerId: string, input: BlockbustersInput) {
+    const gold = this.gold!;
+    if (playerId !== gold.playerId) return;
+    if (this.phase === 'goldOffer' && input.type === 'gold') {
+      if (!input.play) return this.keepTickets();
+      gold.rush = new GoldRush();
+      return this.setPhase('goldRush', GOLD_MS, () => this.endGold('time'));
+    }
+    if (this.phase !== 'goldRush') return;
+    const rush = gold.rush!;
+    if (input.type === 'pick') {
+      if (!rush.pick(input.index)) return;
+      this.ctx.showingQuestion({ banner: rush.hexes[rush.current!].letter, question: rush.question!.question, answers: rush.question!.correct });
+    } else if (input.type === 'pass') rush.answer(null);
+    else if (input.type === 'answer' && typeof input.text === 'string' && input.text.trim()) rush.answer(input.text.trim().slice(0, 80));
+    else return;
+    if (rush.path) this.endGold('won');
+    else if (rush.blocked) this.endGold('blocked');
+    else this.syncAll();
+  }
+
+  /** Double for the whole team, or nothing at all from the match. */
+  private endGold(result: NonNullable<GoldView['result']>) {
+    this.stopWatching();
+    const { team } = this.gold!;
+    this.gold!.result = result;
+    this.ctx.puzzleOver?.(
+      [...this.teams]
+        .filter(([, t]) => t === team)
+        .map(([id]) => ({ id, share: 0, did: { amount: 0, of: 'games won' }, ...(result === 'won' ? { tickets: MATCH_TICKETS } : { forfeit: true }) })),
+    );
+    this.setPhase('goldEnd', GOLD_END_MS, () => this.showScores());
+  }
+
+  private goldView(): GoldView | null {
+    const { gold } = this;
+    if (!gold) return null;
+    const { rush } = gold;
+    return {
+      player: { id: gold.playerId, name: this.ctx.players().find((p) => p.id === gold.playerId)?.name ?? '?' },
+      team: gold.team,
+      keep: MATCH_TICKETS,
+      play: MATCH_TICKETS * 2,
+      hexes: rush?.hexes ?? [],
+      current: rush?.current ?? null,
+      clue: rush?.question?.question ?? null,
+      last: rush?.last ?? null,
+      path: rush?.path ?? [],
+      result: gold.result,
+    };
   }
 
   private msLeft() {
@@ -382,7 +458,6 @@ class Blockbusters implements MiniGame {
     return {
       phase: this.phase,
       board: this.board,
-      totalBoards: this.totalBoards,
       cols: this.cols,
       rows: this.rows,
       hexes: this.hexes,
@@ -397,6 +472,7 @@ class Blockbusters implements MiniGame {
       lockedOut: [...this.lockedOut],
       correct: this.phase === 'result' ? this.correct : null,
       answer: this.phase === 'result' && this.question ? shownAnswer(this.question.correct[0]) : null,
+      gold: this.goldView(),
       winner: this.winner,
       winningPath: this.path,
       wins: { ...this.wins },
@@ -426,6 +502,7 @@ class Blockbusters implements MiniGame {
     const view: BlockbustersPlayerView = {
       ...this.base(),
       myTeam: this.teams.get(playerId) ?? null,
+      myGold: this.gold?.playerId === playerId,
       isBuzzer: this.buzzer === playerId,
       canGiveUp: this.canGiveUp(playerId),
       gaveUp: this.phase === 'question' && this.passed.has(playerId) && !this.lockedOut.has(this.teams.get(playerId)!),
@@ -441,6 +518,7 @@ class Blockbusters implements MiniGame {
   }
 
   dispose() {
+    this.stopWatching();
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
   }
@@ -465,5 +543,5 @@ function topics(): GameInfo['modes'] {
 
 export const blockbusters: MiniGameDefinition = {
   info: { ...BLOCKBUSTERS, modes: topics() },
-  create: (ctx, modeId, options) => new Blockbusters(ctx, modeId, options.puzzles),
+  create: (ctx, modeId, options) => new Blockbusters(ctx, modeId, options.tickets),
 };

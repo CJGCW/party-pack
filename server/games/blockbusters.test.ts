@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { boardSize, neighbours, winningPath, type Team } from '../../shared/games/blockbusters';
-import { answerInitials, isRightAnswer, pickLetters, questionsByInitials } from './blockbusters';
+import { pickLetters, questionsByInitials } from './blockbusters';
+import { answerInitials, isRightAnswer } from './blockbusters/answers';
 
 /** A board from a picture: R and W are owned hexagons, anything else is open. Rows top to bottom. */
 const board = (...rows: string[]) => rows.join('').split('').map((c): Team | null => (c === 'R' ? 'red' : c === 'W' ? 'white' : null));

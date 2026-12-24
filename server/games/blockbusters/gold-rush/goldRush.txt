@@ -1,0 +1,1066 @@
+# Gold Rush questions, for the Blockbusters bonus round only.
+#
+# Each hexagon shows the answer's initials, one letter for EVERY word, little ones included
+# ("The Statue of Liberty" -> TSOL, "Rudolph the Red-Nosed Reindeer" -> RTRNR). Hyphens split words.
+# This is not the main game's rule, which skips "The" and small words. Five letters at most.
+#
+# Format: Q: for the clue and A: for the answer. Other accepted answers go after | on the A: line;
+# the first one gives the initials. Lines starting with # are comments.
+
+TOPIC: Gold Rush
+
+Q: He pulled Santa's sleigh with a glowing nose
+A: Rudolph the Red-Nosed Reindeer | Rudolph
+
+Q: She holds a torch in New York Harbor
+A: The Statue of Liberty | Statue of Liberty
+
+Q: Italian landmark that isn't straight
+A: The Leaning Tower of Pisa | Leaning Tower of Pisa
+
+Q: Frodo carries jewelry to Mordor
+A: The Lord of the Rings | Lord of the Rings
+
+Q: Dorothy follows the Yellow Brick Road
+A: The Wizard of Oz | Wizard of Oz
+
+Q: It kept invaders out of Beijing's empire
+A: The Great Wall of China | Great Wall of China
+
+Q: Dr. Seuss visitor in striped headwear
+A: The Cat in the Hat | Cat in the Hat
+
+Q: She followed a White Rabbit
+A: Alice in Wonderland | Alice
+
+Q: He traded a cow for magic seeds
+A: Jack and the Beanstalk
+
+Q: Belle falls for a cursed prince
+A: Beauty and the Beast
+
+Q: Simba's story
+A: The Lion King | Lion King
+
+Q: Ariel trades her voice for legs
+A: The Little Mermaid | Little Mermaid
+
+Q: San Francisco's orange crossing
+A: The Golden Gate Bridge | Golden Gate Bridge
+
+Q: King Kong climbed it
+A: The Empire State Building | Empire State Building
+
+Q: She leaves money under your pillow
+A: The Tooth Fairy | Tooth Fairy
+
+Q: He hides colored eggs
+A: The Easter Bunny | Easter Bunny
+
+Q: Scotland's lake creature
+A: The Loch Ness Monster | Loch Ness Monster | Nessie
+
+Q: Atlantic area where ships vanish
+A: The Bermuda Triangle | Bermuda Triangle
+
+Q: Arizona's enormous hole
+A: The Grand Canyon | Grand Canyon
+
+Q: Huge coral system off Australia
+A: The Great Barrier Reef | Great Barrier Reef
+
+Q: Salty lake you can float on
+A: The Dead Sea | Dead Sea
+
+Q: Paris landmark made of iron
+A: The Eiffel Tower | Eiffel Tower
+
+Q: White marble tomb in India
+A: The Taj Mahal | Taj Mahal
+
+Q: The U.S. President lives here
+A: The White House | White House
+
+Q: Our galaxy
+A: The Milky Way | Milky Way
+
+Q: He huffed and puffed
+A: The Big Bad Wolf | Big Bad Wolf
+
+Q: They built with straw, sticks and bricks
+A: The Three Little Pigs | Three Little Pigs
+
+Q: Porridge thief and her victims
+A: Goldilocks and the Three Bears | Goldilocks
+
+Q: She met a wolf on the way to Grandma's
+A: Little Red Riding Hood | Red Riding Hood
+
+Q: Royal who couldn't sleep on a stack of mattresses
+A: The Princess and the Pea | Princess and the Pea
+
+Q: He grew up to be a swan
+A: The Ugly Duckling | Ugly Duckling
+
+Q: Slow and steady won their race
+A: The Tortoise and the Hare | Tortoise and the Hare
+
+Q: Shepherd nobody believed
+A: The Boy Who Cried Wolf | Boy Who Cried Wolf
+
+Q: He led the rats out of Hamelin
+A: The Pied Piper | Pied Piper
+
+Q: You can't catch this cookie
+A: The Gingerbread Man | Gingerbread Man
+
+Q: The ruler was really naked
+A: The Emperor's New Clothes | Emperor's New Clothes
+
+Q: Mowgli and Baloo's story
+A: The Jungle Book | Jungle Book
+
+Q: Contestants are told to "come on down"
+A: The Price Is Right | Price Is Right
+
+Q: Katniss volunteers as tribute
+A: The Hunger Games | Hunger Games
+
+Q: Robert Langdon thriller by Dan Brown
+A: The Da Vinci Code | Da Vinci Code
+
+Q: Fitzgerald's millionaire party host
+A: The Great Gatsby | Great Gatsby
+
+Q: Holden Caulfield's novel
+A: The Catcher in the Rye | Catcher in the Rye
+
+Q: Steinbeck's Dust Bowl novel
+A: The Grapes of Wrath | Grapes of Wrath
+
+Q: Jack London's sled dog story
+A: The Call of the Wild | Call of the Wild
+
+Q: His portrait ages instead of him
+A: The Picture of Dorian Gray | Picture of Dorian Gray
+
+Q: Masked man who haunts a Paris theater
+A: The Phantom of the Opera | Phantom of the Opera
+
+Q: Maria and the von Trapp children
+A: The Sound of Music | Sound of Music
+
+Q: Hannibal Lecter helps Clarice
+A: The Silence of the Lambs | Silence of the Lambs
+
+Q: Luke learns who his father is
+A: The Empire Strikes Back | Empire Strikes Back
+
+Q: Ewoks help win this Star Wars film
+A: Return of the Jedi
+
+Q: The first Indiana Jones film
+A: Raiders of the Lost Ark
+
+Q: Marty McFly drives a DeLorean
+A: Back to the Future
+
+Q: Captain Jack Sparrow's film series
+A: Pirates of the Caribbean
+
+Q: Ben Stiller guards living exhibits
+A: Night at the Museum
+
+Q: Marvel team with Groot and Rocket
+A: Guardians of the Galaxy
+
+Q: Astronaut lands where chimps rule
+A: Planet of the Apes
+
+Q: Scarlett O'Hara's Civil War story
+A: Gone with the Wind
+
+Q: Gene Kelly musical with an umbrella
+A: Singin' in the Rain | Singing in the Rain
+
+Q: Marilyn Monroe comedy with men in dresses
+A: Some Like It Hot
+
+Q: George Bailey's Christmas film
+A: It's a Wonderful Life
+
+Q: Dr. Seuss tale of a Whoville burglar
+A: How the Grinch Stole Christmas | The Grinch
+
+Q: TV special with a sad little tree
+A: A Charlie Brown Christmas | Charlie Brown Christmas
+
+Q: Scrooge meets three ghosts
+A: A Christmas Carol | Christmas Carol
+
+Q: A magic hat brought him to life
+A: Frosty the Snowman | Frosty
+
+Q: Bobby Helms' rocking Christmas song
+A: Jingle Bell Rock
+
+Q: Dickens' "Bah! Humbug!" man
+A: Ebenezer Scrooge
+
+Q: The Boy Who Lived
+A: Harry Potter
+
+Q: Watson's detective partner
+A: Sherlock Holmes
+
+Q: Honey-loving bear
+A: Winnie the Pooh
+
+Q: He never grew up
+A: Peter Pan
+
+Q: He raided Mr. McGregor's garden
+A: Peter Rabbit
+
+Q: Golden ticket wins a Wonka tour
+A: Charlie and the Chocolate Factory
+
+Q: Roald Dahl boy rides fruit across the ocean
+A: James and the Giant Peach
+
+Q: Sam-I-Am's favorite meal
+A: Green Eggs and Ham
+
+Q: Max sails off and becomes king of the monsters
+A: Where the Wild Things Are
+
+Q: George and Lennie's story
+A: Of Mice and Men
+
+Q: Boys stranded on an island turn savage
+A: Lord of the Flies
+
+Q: Atticus Finch defends an innocent man
+A: To Kill a Mockingbird
+
+Q: Elizabeth Bennet meets Mr. Darcy
+A: Pride and Prejudice
+
+Q: Shakespeare's doomed young lovers
+A: Romeo and Juliet
+
+Q: Shakespeare comedy with Puck and Bottom
+A: A Midsummer Night's Dream | Midsummer Night's Dream
+
+Q: Tolstoy's very long novel
+A: War and Peace
+
+Q: H. G. Wells story of the Morlocks
+A: The Time Machine | Time Machine
+
+Q: Martians invade in this H. G. Wells novel
+A: The War of the Worlds | War of the Worlds
+
+Q: Bandaged H. G. Wells character no one can see
+A: The Invisible Man | Invisible Man
+
+Q: Good doctor with an evil side
+A: Dr Jekyll and Mr Hyde | Jekyll and Hyde
+
+Q: Quasimodo
+A: The Hunchback of Notre Dame | Hunchback of Notre Dame
+
+Q: Ichabod Crane flees a headless rider
+A: The Legend of Sleepy Hollow | Legend of Sleepy Hollow
+
+Q: Rider who carries his own noggin
+A: The Headless Horseman | Headless Horseman
+
+Q: Athos, Porthos and Aramis
+A: The Three Musketeers | Three Musketeers
+
+Q: Tonto's masked partner
+A: The Lone Ranger | Lone Ranger
+
+Q: He stole from the rich to give to the poor
+A: Robin Hood
+
+Q: Robin Hood's monk
+A: Friar Tuck
+
+Q: Robin Hood's giant friend
+A: Little John
+
+Q: He pulled the sword from the stone
+A: King Arthur
+
+Q: Lancelot and Galahad were these
+A: Knights of the Round Table
+
+Q: Cup sought by King Arthur
+A: The Holy Grail | Holy Grail
+
+Q: She gave Arthur his sword
+A: Lady of the Lake | The Lady of the Lake
+
+Q: Macedonian who conquered Persia
+A: Alexander the Great
+
+Q: Fearsome first tsar of Russia
+A: Ivan the Terrible
+
+Q: Russian empress from 1762
+A: Catherine the Great
+
+Q: Norman who won the Battle of Hastings
+A: William the Conqueror
+
+Q: Real-life inspiration for Dracula's name
+A: Vlad the Impaler
+
+Q: Fierce invader of the Roman Empire
+A: Attila the Hun
+
+Q: French teen heroine burned at the stake
+A: Joan of Arc
+
+Q: He painted the Mona Lisa
+A: Leonardo da Vinci
+
+Q: He cut off part of his ear
+A: Vincent van Gogh
+
+Q: He composed while going deaf
+A: Ludwig van Beethoven | Beethoven
+
+Q: He had a dream
+A: Martin Luther King Junior | Martin Luther King Jr | Martin Luther King
+
+Q: President shot in Dallas
+A: John F Kennedy | JFK
+
+Q: He was elected president four times
+A: Franklin D Roosevelt | FDR
+
+Q: First person on the Moon
+A: Neil Armstrong
+
+Q: Pilot who vanished over the Pacific
+A: Amelia Earhart
+
+Q: He sailed the ocean blue in 1492
+A: Christopher Columbus
+
+Q: He flew a kite in a thunderstorm
+A: Benjamin Franklin
+
+Q: Outlaw shot by Pat Garrett
+A: Billy the Kid
+
+Q: He ran a famous Wild West show
+A: Buffalo Bill
+
+Q: Victorian London's uncaught killer
+A: Jack the Ripper
+
+Q: Title for the heir to the British throne
+A: Prince of Wales
+
+Q: The Crown Jewels are kept here
+A: Tower of London
+
+Q: Ceremony at Buckingham Palace
+A: Changing of the Guard | The Changing of the Guard
+
+Q: Big Ben stands beside them
+A: Houses of Parliament | The Houses of Parliament
+
+Q: Brazilian city famous for Carnival
+A: Rio de Janeiro
+
+Q: Giant statue above Rio
+A: Christ the Redeemer
+
+Q: Rocky point near the tip of Africa
+A: Cape of Good Hope | The Cape of Good Hope
+
+Q: Nickname for Japan
+A: Land of the Rising Sun | The Land of the Rising Sun
+
+Q: Water south of Louisiana and Texas
+A: Gulf of Mexico | The Gulf of Mexico
+
+Q: Country with fifty stars on its flag
+A: United States of America | The United States of America | USA
+
+Q: Dubai is in this country
+A: United Arab Emirates | The United Arab Emirates | UAE
+
+Q: Port Moresby is its capital
+A: Papua New Guinea
+
+Q: Two-island Caribbean nation
+A: Trinidad and Tobago
+
+Q: Island between England and Ireland
+A: Isle of Man | The Isle of Man
+
+Q: What "D.C." stands for
+A: District of Columbia | The District of Columbia
+
+Q: Painting of a general in a rowboat
+A: Washington Crossing the Delaware
+
+Q: John Hancock signed it large
+A: Declaration of Independence | The Declaration of Independence
+
+Q: The first ten amendments
+A: Bill of Rights | The Bill of Rights
+
+Q: Larger half of Congress
+A: House of Representatives | The House of Representatives
+
+Q: Top U.S. diplomat
+A: Secretary of State | The Secretary of State
+
+Q: Giant seated president in Washington
+A: Lincoln Memorial | The Lincoln Memorial
+
+Q: America's national anthem
+A: Star Spangled Banner | The Star Spangled Banner
+
+Q: Germany's last big World War II attack in the west
+A: Battle of the Bulge | The Battle of the Bulge
+
+Q: Napoleon's final defeat
+A: Battle of Waterloo | The Battle of Waterloo
+
+Q: Colonists dumped cargo in the harbor
+A: Boston Tea Party | The Boston Tea Party
+
+Q: Forced march of the Cherokee
+A: Trail of Tears | The Trail of Tears
+
+Q: Texas battle cry
+A: Remember the Alamo
+
+Q: Mail by horseback
+A: Pony Express | The Pony Express
+
+Q: It divided a German city until 1989
+A: Berlin Wall | The Berlin Wall
+
+Q: Tense standoff between the U.S. and USSR
+A: Cold War | The Cold War
+
+Q: Churchill's name for the divide across Europe
+A: Iron Curtain | The Iron Curtain
+
+Q: Wooden gift full of soldiers
+A: Trojan Horse | The Trojan Horse
+
+Q: Ancient wonder made of plants
+A: Hanging Gardens of Babylon | The Hanging Gardens of Babylon
+
+Q: Where King Tut was buried
+A: Valley of the Kings | The Valley of the Kings
+
+Q: Ponce de León searched for it
+A: Fountain of Youth | The Fountain of Youth
+
+Q: Adam and Eve's first home
+A: Garden of Eden | The Garden of Eden
+
+Q: Animals boarded two by two
+A: Noah's Ark
+
+Q: Moses carried them down Mount Sinai
+A: Ten Commandments | The Ten Commandments
+
+Q: Shepherd boy versus giant
+A: David and Goliath
+
+Q: Bible hero who survived a night with big cats
+A: Daniel in the Lions' Den
+
+Q: Man swallowed by a sea creature
+A: Jonah and the Whale
+
+Q: They brought gold, frankincense and myrrh
+A: Three Wise Men | The Three Wise Men
+
+Q: Building that led to many languages
+A: Tower of Babel | The Tower of Babel
+
+Q: We all fall down
+A: Ring Around the Rosie
+
+Q: Gently down the stream
+A: Row Row Row Your Boat
+
+Q: How I wonder what you are
+A: Twinkle Twinkle Little Star
+
+Q: Its fleece was white as snow
+A: Mary Had a Little Lamb
+
+Q: E-I-E-I-O
+A: Old MacDonald Had a Farm
+
+Q: My fair lady
+A: London Bridge Is Falling Down
+
+Q: It climbed up the waterspout
+A: Itsy Bitsy Spider | The Itsy Bitsy Spider | Incy Wincy Spider
+
+Q: The farmer's wife cut off their tails
+A: Three Blind Mice
+
+Q: They went up the hill for water
+A: Jack and Jill
+
+Q: A spider sat down beside her
+A: Little Miss Muffet
+
+Q: She lost her sheep
+A: Little Bo Peep
+
+Q: Her cupboard was bare
+A: Old Mother Hubbard
+
+Q: He had a great fall
+A: Humpty Dumpty
+
+Q: Jack-in-the-box tune
+A: Pop Goes the Weasel
+
+Q: Song before you blow out candles
+A: Happy Birthday to You | Happy Birthday
+
+Q: Led Zeppelin's epic song
+A: Stairway to Heaven
+
+Q: Deep Purple's famous riff
+A: Smoke on the Water
+
+Q: Simon and Garfunkel's soothing 1970 hit
+A: Bridge over Troubled Water
+
+Q: Queen hit with a famous bass line
+A: Another One Bites the Dust
+
+Q: Stomp, stomp, clap
+A: We Will Rock You
+
+Q: Queen's victory song
+A: We Are the Champions
+
+Q: Survivor's Rocky III theme
+A: Eye of the Tiger
+
+Q: Bonnie Tyler's 1983 ballad
+A: Total Eclipse of the Heart
+
+Q: Tommy and Gina's Bon Jovi song
+A: Livin' on a Prayer | Living on a Prayer
+
+Q: Journey's small town girl song
+A: Don't Stop Believin' | Don't Stop Believing
+
+Q: Lynyrd Skynyrd's Southern hit
+A: Sweet Home Alabama
+
+Q: Whitney Houston's Bodyguard hit
+A: I Will Always Love You
+
+Q: Baha Men's barking question
+A: Who Let the Dogs Out
+
+Q: Vanilla Ice's hit
+A: Ice Ice Baby
+
+Q: Elsa's song in Frozen
+A: Let It Go
+
+Q: Timon and Pumbaa's "no worries" song
+A: Hakuna Matata
+
+Q: Aladdin's magic carpet song
+A: A Whole New World | Whole New World
+
+Q: Sebastian the crab's song
+A: Under the Sea
+
+Q: Judy Garland's song from Kansas
+A: Somewhere over the Rainbow | Over the Rainbow
+
+Q: Munchkins' directions to Dorothy
+A: Follow the Yellow Brick Road
+
+Q: Water melted her
+A: Wicked Witch of the West | The Wicked Witch of the West
+
+Q: Dorothy's words as she clicks her heels
+A: There's No Place Like Home
+
+Q: The Terminator's promise
+A: I'll Be Back
+
+Q: Apollo 13's famous message
+A: Houston We Have a Problem
+
+Q: Jack Nicholson's courtroom shout
+A: You Can't Handle the Truth
+
+Q: Buzz Lightyear's catchphrase
+A: To Infinity and Beyond
+
+Q: E.T.'s request
+A: Phone Home | ET Phone Home
+
+Q: How 007 introduces himself
+A: Bond James Bond
+
+Q: How 007 likes his martini
+A: Shaken Not Stirred
+
+Q: Bond film with a Paul McCartney theme
+A: Live and Let Die
+
+Q: Bond film that introduced Jaws
+A: The Spy Who Loved Me | Spy Who Loved Me
+
+Q: The second Sean Connery Bond film
+A: From Russia with Love
+
+Q: Dynamic Duo
+A: Batman and Robin
+
+Q: Bitten by a radioactive bug
+A: Spider Man | Spiderman | Peter Parker
+
+Q: Amazon with a golden lasso
+A: Wonder Woman
+
+Q: Hero with a round shield
+A: Captain America
+
+Q: Bruce Banner gets angry
+A: The Incredible Hulk | Incredible Hulk | Hulk
+
+Q: Tony Stark's armored hero
+A: Iron Man
+
+Q: Pizza-loving sewer heroes
+A: Teenage Mutant Ninja Turtles | Ninja Turtles
+
+Q: Color-coded teens with giant robots
+A: Mighty Morphin Power Rangers | Power Rangers
+
+Q: Mystery-solving Great Dane
+A: Scooby Doo
+
+Q: Cartoon cat and mouse
+A: Tom and Jerry
+
+Q: He lives in a pineapple under the sea
+A: SpongeBob SquarePants | SpongeBob
+
+Q: Boots the monkey's friend
+A: Dora the Explorer
+
+Q: Can we fix it? Yes, we can!
+A: Bob the Builder
+
+Q: Blue train on the Island of Sodor
+A: Thomas the Tank Engine
+
+Q: He lives in a Sesame Street trash can
+A: Oscar the Grouch
+
+Q: Tall yellow Sesame Street star
+A: Big Bird
+
+Q: Miss Piggy's green sweetheart
+A: Kermit the Frog
+
+Q: Sesame Street roommates
+A: Bert and Ernie
+
+Q: Disney's most famous rodent
+A: Mickey Mouse
+
+Q: He asks "What's up, Doc?"
+A: Bugs Bunny
+
+Q: Lisping black Looney Tunes bird
+A: Daffy Duck
+
+Q: He never catches the Road Runner
+A: Wile E Coyote
+
+Q: Picnic basket thief of Jellystone
+A: Yogi Bear
+
+Q: Winter is coming
+A: Game of Thrones
+
+Q: Litchfield prison series
+A: Orange Is the New Black
+
+Q: Ted tells his kids a long story
+A: How I Met Your Mother
+
+Q: Sheldon and Leonard's sitcom
+A: The Big Bang Theory | Big Bang Theory
+
+Q: The points don't matter on this improv show
+A: Whose Line Is It Anyway
+
+Q: Pat Sajak and Vanna White's show
+A: Wheel of Fortune
+
+Q: Briefcases and a banker
+A: Deal or No Deal
+
+Q: Pick door one, two or three
+A: Let's Make a Deal
+
+Q: Celebrities compete for the Mirrorball
+A: Dancing with the Stars
+
+Q: Kim, Khloé and Kourtney's show
+A: Keeping Up with the Kardashians
+
+Q: TV series with a "dun dun" sound
+A: Law and Order
+
+Q: NBC's long-running New York sketch show
+A: Saturday Night Live | SNL
+
+Q: Laura Ingalls' story
+A: Little House on the Prairie
+
+Q: Cardigan-wearing host's kids' show
+A: Mister Rogers' Neighborhood
+
+Q: Kirk and Spock's voyages
+A: Star Trek
+
+Q: Rod Serling's strange series
+A: The Twilight Zone | Twilight Zone
+
+Q: Rick Grimes fights zombies
+A: The Walking Dead | Walking Dead
+
+Q: Breaking Bad's lawyer spin-off
+A: Better Call Saul
+
+Q: Climb up or slide down board game
+A: Snakes and Ladders | Chutes and Ladders
+
+Q: Role-playing game with a twenty-sided die
+A: Dungeons and Dragons
+
+Q: Three-way hand game
+A: Rock Paper Scissors
+
+Q: Party game: confess or do something crazy
+A: Truth or Dare
+
+Q: Count to ten, then ready or not
+A: Hide and Seek
+
+Q: Kids' circle-chasing game
+A: Duck Duck Goose
+
+Q: Three in a row wins
+A: Tic Tac Toe
+
+Q: Team game to grab the other side's banner
+A: Capture the Flag
+
+Q: Kissing party game
+A: Spin the Bottle
+
+Q: Only do it if he tells you to
+A: Simon Says
+
+Q: Stop-and-go playground game
+A: Red Light Green Light
+
+Q: When the song stops, sit
+A: Musical Chairs
+
+Q: Two teams and a rope
+A: Tug of War
+
+Q: Card game: "Got any threes?"
+A: Go Fish
+
+Q: Poker with two cards of your own
+A: Texas Hold 'Em
+
+Q: Poker hand: three of a kind plus a pair
+A: Full House
+
+Q: Golfer's dream shot
+A: Hole in One
+
+Q: Home run with the bases loaded
+A: Grand Slam
+
+Q: Football's championship game
+A: Super Bowl | The Super Bowl
+
+Q: Baseball's championship
+A: World Series | The World Series
+
+Q: Bike race with a yellow jersey
+A: Tour de France | The Tour de France
+
+Q: Sports of running, jumping and throwing
+A: Track and Field
+
+Q: Bulls star who wore 23
+A: Michael Jordan
+
+Q: Float like a butterfly, sting like a bee
+A: Muhammad Ali
+
+Q: Classic kids' sandwich
+A: Peanut Butter and Jelly
+
+Q: Kraft dinner in a blue box
+A: Macaroni and Cheese | Mac and Cheese
+
+Q: Lady and the Tramp shared this
+A: Spaghetti and Meatballs
+
+Q: What's in a BLT
+A: Bacon Lettuce and Tomato | BLT
+
+Q: British fried favorite
+A: Fish and Chips
+
+Q: Pair of table shakers
+A: Salt and Pepper
+
+Q: Simple salad dressing
+A: Oil and Vinegar
+
+Q: Summer vegetable you eat like a typewriter
+A: Corn on the Cob
+
+Q: Free starter at a Mexican restaurant
+A: Chips and Salsa
+
+Q: Southern breakfast
+A: Biscuits and Gravy
+
+Q: Santa's snack
+A: Milk and Cookies
+
+Q: Wimbledon's traditional treat
+A: Strawberries and Cream
+
+Q: Potatoes that come with a burger
+A: French Fries
+
+Q: Little sausages wrapped in dough
+A: Pigs in a Blanket
+
+Q: Rich, dark chocolate dessert
+A: Devil's Food Cake | Devils Food Cake
+
+Q: German chocolate and cherry dessert
+A: Black Forest Cake | Black Forest Gateau
+
+Q: Ice cream dessert cooked in meringue
+A: Baked Alaska
+
+Q: Seafood restaurant's special
+A: Catch of the Day
+
+Q: Ask the waiter what this bowl is
+A: Soup of the Day
+
+Q: Dandruff shampoo
+A: Head and Shoulders
+
+Q: Store known for towels and blue coupons
+A: Bed Bath and Beyond
+
+Q: Vermont ice cream makers
+A: Ben and Jerry's
+
+Q: Big bookstore chain
+A: Barnes and Noble
+
+Q: Colonel Sanders' restaurant
+A: Kentucky Fried Chicken | KFC
+
+Q: Rice Krispies trio
+A: Snap Crackle and Pop | Snap Crackle Pop
+
+Q: Wheaties slogan
+A: Breakfast of Champions | The Breakfast of Champions
+
+Q: Something nearly impossible to find
+A: Needle in a Haystack | A Needle in a Haystack
+
+Q: Saying for something very easy
+A: A Piece of Cake | Piece of Cake
+
+Q: Pouring
+A: Raining Cats and Dogs
+
+Q: How fairy tales begin
+A: Once upon a Time
+
+Q: How fairy tales end
+A: Happily Ever After
+
+Q: Excuse for not being on time
+A: Better Late than Never
+
+Q: Good luck, to an actor
+A: Break a Leg
+
+Q: What it's no use doing
+A: Cry over Spilled Milk
+
+Q: Master of none
+A: Jack of All Trades
+
+Q: The odd one out among relatives
+A: Black Sheep of the Family | The Black Sheep of the Family
+
+Q: Big problem nobody mentions
+A: Elephant in the Room | The Elephant in the Room
+
+Q: Someone I cherish
+A: Apple of My Eye | The Apple of My Eye
+
+Q: Hidden embarrassing secret
+A: Skeleton in the Closet | Skeletons in the Closet
+
+Q: Face you see in the night sky
+A: Man in the Moon | The Man in the Moon
+
+Q: Place where you're extremely happy
+A: Cloud Nine
+
+Q: American fireworks day
+A: Fourth of July | The Fourth of July
+
+Q: Annual day for pranks
+A: April Fools' Day
+
+Q: Night of the Times Square ball drop
+A: New Year's Eve
+
+Q: Halloween doorstep phrase
+A: Trick or Treat
+
+Q: Mexican holiday with sugar skulls
+A: Day of the Dead | The Day of the Dead
+
+Q: Unlucky date, and Jason's film series
+A: Friday the Thirteenth | Friday the 13th
+
+Q: Freddy Krueger's film
+A: Nightmare on Elm Street | A Nightmare on Elm Street
+
+Q: Graduation march
+A: Pomp and Circumstance
+
+Q: Wedding march
+A: Here Comes the Bride
+
+Q: The lion's title
+A: King of the Jungle | The King of the Jungle
+
+Q: The dog
+A: Man's Best Friend
+
+Q: Awkward talk parents have with kids
+A: Birds and the Bees | The Birds and the Bees
+
+Q: Phrase tied to Darwin's theory
+A: Survival of the Fittest
+
+Q: Einstein's most famous idea
+A: Theory of Relativity | The Theory of Relativity
+
+Q: About 186,000 miles per second
+A: Speed of Light | The Speed of Light
+
+Q: Seven stars that look like a ladle
+A: Big Dipper | The Big Dipper
+
+Q: Tiny-armed king of the dinosaurs
+A: Tyrannosaurus Rex | T Rex
+
+Q: Plant that eats insects
+A: Venus Fly Trap | Venus Flytrap
+
+Q: Venomous arachnid with a red hourglass
+A: Black Widow Spider | Black Widow
+
+Q: The star of Jaws
+A: Great White Shark
+
+Q: Insect that seems to say grace
+A: Praying Mantis
+
+Q: John Denver's Colorado song
+A: Rocky Mountain High
+
+Q: What "www" stands for
+A: World Wide Web
+
+Q: What ASAP stands for
+A: As Soon as Possible
+
+Q: What BRB stands for
+A: Be Right Back
+
+Q: What RIP is taken to mean on a tombstone
+A: Rest in Peace
+
+Q: What DIY stands for
+A: Do It Yourself
+
+Q: What MIA stands for
+A: Missing in Action
+
+Q: Classic cross-stitch words
+A: Home Sweet Home
+
+Q: Box where missing gloves end up
+A: Lost and Found
+
+Q: What to do if your clothes catch fire
+A: Stop Drop and Roll
+
+Q: Film director's three-word order
+A: Lights Camera Action
+
+Q: Race starter's words
+A: Ready Set Go
+
+Q: Completely fooled, to a fisherman
+A: Hook Line and Sinker
+
+Q: The whole thing, like parts of a gun
+A: Lock Stock and Barrel
+
+Q: Hard work, in three bodily fluids
+A: Blood Sweat and Tears
+
+Q: American flag's colors
+A: Red White and Blue
+
+Q: Three names for just anybody
+A: Tom Dick and Harry

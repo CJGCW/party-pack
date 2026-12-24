@@ -3,7 +3,7 @@ import type { GameInfo, GiveUpView } from '../protocol';
 export const BLOCKBUSTERS: GameInfo = {
   id: 'blockbusters',
   name: 'Blockbusters',
-  description: "Two teams race across a board of initials. Answer a question whose answer has a hexagon's initials to take it; first to link their sides wins.",
+  description: "Two teams race across a board of initials. Answer a question whose answer has a hexagon's initials to take it; first to link their sides wins the game, and first to two games wins the match.",
   minPlayers: 2,
   maxPlayers: 8,
   modes: [{ id: 'general', name: 'General Knowledge', description: 'Famous people, places, science and pop culture.' }],
@@ -93,11 +93,49 @@ export function frameCells(cols: number, rows: number): { col: number; row: numb
  * 'answer': whoever buzzed types their answer.
  * 'result': whether they were right, and the answer.
  * 'boardEnd': a team linked its sides.
+ * 'goldOffer': with tickets on, the winners can play Gold Rush for double or nothing.
+ * 'goldRush': they are. 'goldEnd': how it went.
  */
-export type BlockbustersPhase = 'pick' | 'question' | 'answer' | 'result' | 'boardEnd' | 'gameEnd';
+export type BlockbustersPhase = 'pick' | 'question' | 'answer' | 'result' | 'boardEnd' | 'goldOffer' | 'goldRush' | 'goldEnd' | 'gameEnd';
 
-/** Text size for a hexagon's initials, as a share of its radius: smaller for two or three letters. */
-export const initialsScale = (initials: string) => [0.8, 0.8, 0.62, 0.46][Math.min(3, initials.length)];
+/** Games to win the match. */
+export const WINS_NEEDED = 2;
+
+/** Gold Rush's board, crossed left to right. */
+export const GOLD_COLS = 5;
+export const GOLD_ROWS = 4;
+
+export interface GoldHex {
+  letter: string;
+  state: 'free' | 'gold' | 'black';
+}
+
+/** The hexagon just played, and its answer. */
+export interface GoldLast {
+  index: number;
+  right: boolean;
+  answer: string;
+}
+
+export interface GoldView {
+  /** Who decides, and plays. */
+  player: { id: string; name: string };
+  team: Team;
+  /** Tickets each: what they have, and what they'd have by winning. */
+  keep: number;
+  play: number;
+  /** Empty until they're playing. */
+  hexes: GoldHex[];
+  current: number | null;
+  clue: string | null;
+  last: GoldLast | null;
+  /** The gold path, once they've won. */
+  path: number[];
+  result: 'won' | 'blocked' | 'time' | null;
+}
+
+/** Text size for a hexagon's initials, as a share of its radius: smaller the more there are. */
+export const initialsScale = (initials: string) => [0.8, 0.8, 0.62, 0.46, 0.38, 0.32][Math.min(5, initials.length)];
 
 export interface BlockbustersHex {
   /** The initials of the answer (one or more letters, e.g. "AE" for Albert Einstein). */
@@ -117,8 +155,8 @@ export interface BlockbustersPlayerInfo {
 
 interface ViewBase {
   phase: BlockbustersPhase;
+  /** Which game of the match this is. */
   board: number;
-  totalBoards: number;
   cols: number;
   rows: number;
   hexes: BlockbustersHex[];
@@ -139,10 +177,12 @@ interface ViewBase {
   guess: string | null;
   correct: boolean | null;
   answer: string | null;
+  /** Gold Rush, from the offer on. */
+  gold: GoldView | null;
   /** At 'boardEnd': the winners and their path. */
   winner: Team | null;
   winningPath: number[];
-  /** Boards each team has won this game. */
+  /** Games each team has won. */
   wins: Record<Team, number>;
   msLeft: number;
 }
@@ -154,6 +194,8 @@ export interface BlockbustersHostView extends ViewBase {
 
 export interface BlockbustersPlayerView extends ViewBase, GiveUpView {
   myTeam: Team | null;
+  /** Gold Rush is this player's to decide on and play. */
+  myGold: boolean;
   /** This player buzzed in (and answers). */
   isBuzzer: boolean;
   /** Points this game, and in the whole session. */
@@ -161,4 +203,4 @@ export interface BlockbustersPlayerView extends ViewBase, GiveUpView {
   score: number;
 }
 
-export type BlockbustersInput = { type: 'pick'; index: number } | { type: 'buzz' } | { type: 'answer'; text: string };
+export type BlockbustersInput = { type: 'pick'; index: number } | { type: 'buzz' } | { type: 'answer'; text: string } | { type: 'gold'; play: boolean } | { type: 'pass' };

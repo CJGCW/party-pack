@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CONUNDRUM_LETTERS, type ConundrumHostView } from '../../../shared/games/conundrum';
+import type { Reply } from '../../../shared/everyoneAnswers';
 import { CountdownClock } from '../countdownClock';
 import { addHudBar } from '../hud';
 import { listen, net } from '../net';
@@ -20,6 +21,8 @@ const PANEL_H = 600;
 const RIGHT_CX = RIGHT_X + RIGHT_W / 2;
 const FACE_DOWN = 0x4a7fd6;
 const INK = '#140f2e';
+/** What everyone's doing about a buzz. */
+const REPLIES: Record<Reply, string> = { thinking: 'thinking…', answered: '✓ answered', waiting: 'waiting' };
 
 const tileX = (i: number) => BOARD_X + i * (TILE + TILE_GAP) + TILE / 2;
 
@@ -100,7 +103,7 @@ export class ConundrumScene extends Phaser.Scene {
       if (view.phase === 'gameEnd') {
         showRoundScores(this, this.overlay, view.players.map((p) => ({ name: p.name, color: p.color, points: p.gamePoints })));
       }
-      if (view.phase === 'reveal' && view.solvedBy) burstConfetti(this, WIDTH / 2, BOARD_Y, 70);
+      if (view.phase === 'reveal' && view.answers.some((a) => a.correct)) burstConfetti(this, WIDTH / 2, BOARD_Y, 70);
     }
     this.renderPanels(view);
   }
@@ -153,7 +156,8 @@ export class ConundrumScene extends Phaser.Scene {
     o.add(panel(this, LEFT_X, PANEL_TOP, LEFT_W, PANEL_H));
     o.add(panel(this, RIGHT_X, PANEL_TOP, RIGHT_W, PANEL_H));
     this.renderPlayers(view);
-    const by = view.players.find((p) => p.id === (view.buzzerId ?? view.solvedBy));
+    const buzzer = view.players.find((p) => p.id === view.buzzerId);
+    const right = view.answers.filter((a) => a.correct);
     const heading = (s: string) => o.add(text(this, RIGHT_CX, PANEL_TOP + 90, s, 30, COLORS.muted, { fontStyle: '700' }).setLetterSpacing(3));
     const big = (s: string, y: number, color: string) => {
       const t = text(this, RIGHT_CX, y, s, 72, color, { fontStyle: '700' });
@@ -164,21 +168,23 @@ export class ConundrumScene extends Phaser.Scene {
       heading('NINE LETTERS, ONE WORD');
       big('Fingers on', PANEL_TOP + 230, COLORS.text);
       big('buzzers!', PANEL_TOP + 320, COLORS.accent);
-    } else if (view.phase === 'buzzed' && by) {
+    } else if (view.phase === 'buzzed' && buzzer) {
       heading('BUZZED IN');
-      big(by.name, PANEL_TOP + 190, by.color);
+      big(buzzer.name, PANEL_TOP + 190, buzzer.color);
       this.answerSecs = text(this, RIGHT_CX, PANEL_TOP + 380, '', 190, COLORS.text, { fontStyle: '700' });
       o.add(this.answerSecs);
       o.add(text(this, RIGHT_CX, PANEL_TOP + 520, 'to spell it out', 34, COLORS.muted));
     } else if (view.phase === 'reveal' && view.answer) {
-      heading(by ? 'SOLVED BY' : 'NOBODY GOT IT');
-      if (by) {
-        big(by.name, PANEL_TOP + 180, by.color);
-        o.add(text(this, RIGHT_CX, PANEL_TOP + 265, `+${view.points}`, 52, COLORS.accent, { fontStyle: '700' }));
+      heading(right.length ? 'SOLVED BY' : 'NOBODY GOT IT');
+      if (right.length === 1) {
+        big(right[0].name, PANEL_TOP + 180, view.players.find((p) => p.id === right[0].playerId)?.color ?? COLORS.text);
+        o.add(text(this, RIGHT_CX, PANEL_TOP + 265, `+${right[0].points}`, 52, COLORS.accent, { fontStyle: '700' }));
+      } else if (right.length) {
+        big(`${right.length} players`, PANEL_TOP + 200, COLORS.accent);
       } else big(view.answer.word, PANEL_TOP + 200, COLORS.accent);
       const d = view.answer.definition;
       if (d) {
-        const y = PANEL_TOP + (by ? 330 : 290);
+        const y = PANEL_TOP + (right.length === 1 ? 330 : 290);
         o.add(
           text(this, RIGHT_X + 36, y, `${view.answer.word.toLowerCase()} (${d.partOfSpeech}): ${d.text}`, 28, COLORS.muted, { wordWrap: { width: RIGHT_W - 72 }, fontStyle: 'italic' })
             .setOrigin(0, 0)
@@ -190,21 +196,21 @@ export class ConundrumScene extends Phaser.Scene {
 
   private renderPlayers(view: ConundrumHostView) {
     const o = this.panelLayer;
-    const { lastGuess: guess } = view;
     const rowH = Math.min(80, (PANEL_H - 40) / Math.max(1, view.players.length));
     view.players.forEach((p, i) => {
       const y = PANEL_TOP + 20 + i * rowH + rowH / 2;
       o.add(text(this, LEFT_X + 36, y, p.name, 36, p.color, { fontStyle: '700' }).setOrigin(0, 0.5));
       let status = view.phase === 'solve' ? 'looking…' : '';
       let color: string = COLORS.muted;
-      if (view.solvedBy === p.id) {
-        status = `✓ ${view.answer?.word ?? ''}  (+${view.points})`;
+      const answer = view.answers.find((a) => a.playerId === p.id);
+      if (answer?.correct) {
+        status = `✓ ${answer.text}  (+${answer.points})`;
         color = COLORS.accent;
-      } else if (view.buzzerId === p.id) {
-        status = 'answering…';
-        color = COLORS.accent;
-      } else if (p.out) {
-        status = guess && !guess.correct && guess.playerId === p.id && guess.text ? `✗ ${guess.text}` : '✗ out';
+      } else if (p.reply) {
+        status = view.buzzerId === p.id && p.reply === 'thinking' ? 'answering…' : REPLIES[p.reply];
+        color = p.reply === 'answered' || view.buzzerId === p.id ? COLORS.accent : COLORS.muted;
+      } else if (p.out || answer) {
+        status = answer?.text ? `✗ ${answer.text}` : '✗ out';
         color = COLORS.danger;
       }
       o.add(text(this, LEFT_X + LEFT_W - 36, y, status, 34, color, { fontStyle: '700' }).setOrigin(1, 0.5));

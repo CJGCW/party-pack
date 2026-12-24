@@ -7,6 +7,7 @@ import {
   type TossUpHostView,
   type TossUpPlayer,
 } from '../../../shared/games/tossUp';
+import type { Reply, ShownAnswer } from '../../../shared/everyoneAnswers';
 import { listen, net } from '../net';
 import { showRoundScores } from '../roundScores';
 import { COLORS, WIDTH, addBackdrop, burstConfetti, hex, panel, text } from '../theme';
@@ -20,6 +21,9 @@ const TILE_EMPTY = 0x3b3185; // board cells with no puzzle in them
 const TILE_PUZZLE = 0xffffff; // puzzle cells (blank until revealed)
 const TILE_FLASH = 0xffd166; // a letter lighting up as it's revealed
 const LETTER_COLOR = '#140f2e';
+
+/** What everyone's doing about a buzz, on their card. */
+const REPLIES: Record<Reply, string> = { thinking: 'thinking…', answered: '✓ answered', waiting: 'waiting' };
 
 
 interface Tile {
@@ -147,7 +151,7 @@ export class TossUpScene extends Phaser.Scene {
     this.revealLetters(view.lines, view.phase === 'solved' || view.phase === 'unsolved');
     this.renderPlayers(view.players);
 
-    const phaseKey = `${view.puzzleNumber}|${view.phase}|${view.lastGuess?.playerId ?? ''}|${view.buzzerId ?? ''}`;
+    const phaseKey = `${view.puzzleNumber}|${view.phase}|${view.answers.length}|${view.buzzerId ?? ''}`;
     if (phaseKey !== this.phaseKey) {
       this.phaseKey = phaseKey;
       this.showPhase(view, previous);
@@ -192,7 +196,8 @@ export class TossUpScene extends Phaser.Scene {
         g.strokeRoundedRect(x - w / 2, -50, w, 100, 18);
       }
       const name = text(this, x, -18, p.name, 30, '#140f2e', { fontStyle: '700' });
-      const score = text(this, x, 22, p.score.toLocaleString(), 28, '#140f2e');
+      const doing = p.reply === null ? null : isBuzzer && p.reply === 'thinking' ? 'answering…' : REPLIES[p.reply];
+      const score = text(this, x, 22, doing ?? p.score.toLocaleString(), 28, '#140f2e');
       this.playersRow.add([g, name, score]);
       if (p.lockedOut) this.playersRow.add(text(this, x + w / 2 - 22, -30, '✖', 28, COLORS.danger, { fontStyle: '700' }));
     });
@@ -212,6 +217,34 @@ export class TossUpScene extends Phaser.Scene {
       this.bannerTimer = text(this, w / 2 - 80, 0, '', 56, COLORS.text, { fontStyle: '700' });
       this.banner.add(this.bannerTimer);
     }
+    this.banner.setScale(0.6).setAlpha(0);
+    this.tweens.add({ targets: this.banner, scale: 1, alpha: 1, duration: 250, ease: 'Back.easeOut' });
+    this.categoryText.setVisible(false);
+  }
+
+  /** Several answers at once: everyone's, right or wrong, where the banner goes. */
+  private showAnswers(answers: ShownAnswer[]) {
+    this.banner.removeAll(true);
+    this.bannerTimer = null;
+    const rows = Math.ceil(answers.length / 2);
+    const colW = 850;
+    const rowH = 54;
+    const w = colW * 2 + 40;
+    const height = rows * rowH + 24;
+    const bg = this.add.graphics();
+    bg.fillStyle(0x140f2e, 0.94).fillRoundedRect(-w / 2, -height / 2, w, height, 26);
+    bg.lineStyle(5, hex(answers.some((a) => a.correct) ? COLORS.accent : COLORS.danger), 1).strokeRoundedRect(-w / 2, -height / 2, w, height, 26);
+    this.banner.add(bg);
+    answers.forEach((a, i) => {
+      const left = -w / 2 + 34 + (i % 2) * (colW + 10);
+      const y = -height / 2 + 12 + (Math.floor(i / 2) + 0.5) * rowH;
+      const color = a.correct ? COLORS.accent : COLORS.danger;
+      const name = text(this, left, y, `${a.correct ? '✓' : '✖'}  ${a.name}`, 34, this.view!.players.find((p) => p.id === a.playerId)?.color ?? COLORS.text, { fontStyle: '700' }).setOrigin(0, 0.5);
+      const points = text(this, left + colW - 40, y, a.points ? `+${a.points.toLocaleString()}` : '', 34, COLORS.accent, { fontStyle: '700' }).setOrigin(1, 0.5);
+      const said = text(this, left + name.width + 24, y, a.text ? a.text.toUpperCase() : 'out of time', 32, color, { fontStyle: '700' }).setOrigin(0, 0.5);
+      said.setScale(Math.min(1, (colW - 80 - name.width - points.width - 24) / Math.max(1, said.width)));
+      this.banner.add([name, said, points]);
+    });
     this.banner.setScale(0.6).setAlpha(0);
     this.tweens.add({ targets: this.banner, scale: 1, alpha: 1, duration: 250, ease: 'Back.easeOut' });
     this.categoryText.setVisible(false);
@@ -239,12 +272,12 @@ export class TossUpScene extends Phaser.Scene {
         }
         break;
       case 'revealing': {
-        const wrong = view.lastGuess && !view.lastGuess.correct ? view.lastGuess : null;
-        // Just after a wrong answer, show it briefly; otherwise show the category.
+        // Just after wrong answers, show them briefly; otherwise show the category.
+        const [wrong] = view.answers;
         if (wrong && previous?.phase === 'buzzed') {
-          const said = wrong.text ? `"${wrong.text.toUpperCase()}"` : 'out of time';
-          this.showBanner(`✖  ${wrong.name}: ${said}`, COLORS.danger);
-          this.time.delayedCall(2300, () => {
+          if (view.answers.length > 1) this.showAnswers(view.answers);
+          else this.showBanner(`✖  ${wrong.name}: ${wrong.text ? `"${wrong.text.toUpperCase()}"` : 'out of time'}`, COLORS.danger);
+          this.time.delayedCall(2300 + 700 * (view.answers.length - 1), () => {
             if (this.view?.phase === 'revealing') this.hideBanner();
           });
         } else {
@@ -253,18 +286,18 @@ export class TossUpScene extends Phaser.Scene {
         break;
       }
       case 'solved': {
-        const winner = view.players.find((p) => p.id === view.solvedBy);
-        if (winner) {
-          this.showBanner(`${winner.name} solved it!  +${view.value.toLocaleString()}`, winner.color);
-          this.time.delayedCall(400, () => {
-            burstConfetti(this, WIDTH * 0.3, BOARD_Y, 70);
-            burstConfetti(this, WIDTH * 0.7, BOARD_Y, 70);
-          });
-        }
+        const [first] = view.answers;
+        if (view.answers.length > 1) this.showAnswers(view.answers);
+        else if (first) this.showBanner(`${first.name} solved it!  +${first.points.toLocaleString()}`, view.players.find((p) => p.id === first.playerId)?.color ?? COLORS.accent);
+        this.time.delayedCall(400, () => {
+          burstConfetti(this, WIDTH * 0.3, BOARD_Y, 70);
+          burstConfetti(this, WIDTH * 0.7, BOARD_Y, 70);
+        });
         break;
       }
       case 'unsolved':
-        this.showBanner('Nobody solved it!', COLORS.muted);
+        if (previous?.phase === 'buzzed' && view.answers.length > 1) this.showAnswers(view.answers);
+        else this.showBanner('Nobody solved it!', COLORS.muted);
         break;
       case 'gameEnd':
         this.hideBanner();

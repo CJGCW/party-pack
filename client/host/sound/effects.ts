@@ -149,6 +149,26 @@ const EFFECTS = {
   },
   zap: (p: Pen) => p.tone({ f: 1900, to: 140, ms: 260, type: 'sawtooth', v: 0.13, cut: 4500 }),
   clap: (p: Pen) => [0, 11, 24].forEach((after) => p.hiss({ ms: after === 24 ? 130 : 18, cut: 1500, v: 0.25, after, q: 0.9 })),
+
+  // Gold Rush: coins and a pickaxe.
+  goldPick: (p: Pen) => {
+    p.hiss({ ms: 40, cut: 2600, v: 0.2 });
+    p.tone({ f: 1480, to: 1400, ms: 90, type: 'triangle', v: 0.2 });
+  },
+  goldRight: (p: Pen) => run(p, [1175, 1568, 1976], 45, { ms: 320, type: 'triangle', v: 0.18 }),
+  goldWrong: (p: Pen) => {
+    p.hiss({ ms: 260, cut: 700, cutTo: 180, v: 0.35 });
+    p.tone({ f: 130, to: 62, ms: 260, v: 0.4 });
+  },
+  goldTick: (p: Pen) => run(p, [988, 1319], 90, { ms: 45, type: 'square', v: 0.07, cut: 3500 }),
+  goldWin: (p: Pen) => {
+    run(p, [523, 659, 784, 1047, 1319, 1568], 80, { ms: 420, type: 'triangle', v: 0.2 });
+    run(p, [2093, 2637, 3136, 2637, 3136], 70, { ms: 160, v: 0.08, after: 480 });
+  },
+  goldLose: (p: Pen) => {
+    run(p, [392, 370, 349, 262], 190, { ms: 300, type: 'triangle', v: 0.24 });
+    p.hiss({ ms: 600, cut: 500, cutTo: 120, v: 0.25, after: 570 });
+  },
 };
 
 export type Effect = keyof typeof EFFECTS;
@@ -158,6 +178,7 @@ const LOUD: Record<Effect, number> = {
   go: 1.3, hurry: 3.9, out: 2.5, fanfare: 2.9, tally: 4.3, whoosh: 4.4, hop: 2.2, boing: 1.9, flap: 2.6, whistle: 2, slide: 9.5, puff: 15, boost: 3.9,
   crank: 16, thud: 3.1, thunk: 2.2, clack: 4.7, clang: 2.2, bonk: 1.8, splat: 2.6, brick: 6, crunch: 11, glass: 2.9, crash: 4.3, boom: 3.7, pins: 2.9,
   pop: 2.7, shot: 1.9, launch: 2, splash: 3.6, drip: 2.3, chomp: 4.6, gobble: 3.6, card: 9.1, stone: 4.9, roar: 1.7, zap: 5.1, clap: 4.2,
+  goldPick: 3, goldRight: 2.4, goldWrong: 2.4, goldTick: 4.5, goldWin: 2, goldLose: 2.2,
 };
 export const EFFECT_NAMES = Object.keys(EFFECTS) as Effect[];
 

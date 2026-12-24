@@ -67,7 +67,7 @@ describe('Conundrum', () => {
     mock.timers.tick(30_000);
     assert.equal(g.host().phase, 'reveal');
     assert.equal(g.host().answer?.word, g.word());
-    assert.equal(g.host().solvedBy, null);
+    assert.deepEqual(g.host().answers, []);
   });
 
   it('the first to buzz stops the clock, and scores more for being quick', () => {
@@ -81,10 +81,10 @@ describe('Conundrum', () => {
     mock.timers.tick(10_000);
     assert.equal(g.host().clockLeft, 15_000, 'the clock has stopped');
     g.game.onInput('p0', { type: 'answer', word: g.word() });
-    assert.equal(g.host().phase, 'buzzed', 'only the buzzer can answer');
+    assert.equal(g.host().phase, 'buzzed', 'nothing’s settled till the buzzer answers');
     g.game.onInput('p1', { type: 'answer', word: g.word().toLowerCase() });
-    assert.equal(g.host().solvedBy, 'p1');
-    assert.deepEqual(g.room.map((p) => p.score), [0, 650]);
+    assert.deepEqual(g.host().answers.map((a) => [a.playerId, a.correct, a.points]), [['p1', true, 650], ['p0', true, 325]]);
+    assert.deepEqual(g.room.map((p) => p.score), [325, 650]);
   });
 
   it('a wrong answer or running out of time puts you out, and the clock carries on', () => {
@@ -92,6 +92,8 @@ describe('Conundrum', () => {
     mock.timers.tick(3_000);
     mock.timers.tick(10_000);
     g.game.onInput('p0', { type: 'buzz' });
+    g.game.onInput('p1', { type: 'wait' });
+    g.game.onInput('p2', { type: 'wait' });
     g.game.onInput('p0', { type: 'answer', word: 'ABCDEFGHI' });
     assert.equal(g.host().phase, 'solve');
     assert.equal(g.host().msLeft, 20_000);

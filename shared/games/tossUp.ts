@@ -1,9 +1,10 @@
+import type { Reply, ShownAnswer } from '../everyoneAnswers';
 import type { GameInfo, GiveUpView } from '../protocol';
 
 export const TOSS_UP: GameInfo = {
   id: 'toss-up',
   name: 'Letter Drop',
-  description: 'Letters appear one by one. Buzz in and solve the puzzle first!',
+  description: 'Letters appear one by one. Buzz in and solve the puzzle first! Once someone buzzes, everyone else can answer too, or wait for more letters.',
   minPlayers: 1,
   maxPlayers: 8,
   modes: [{ id: 'standard', name: 'Play', description: 'Every puzzle is worth 750 points.' }],
@@ -26,13 +27,8 @@ export interface TossUpPlayer {
   lockedOut: boolean;
   /** Points earned in this game so far. */
   gamePoints: number;
-}
-
-export interface TossUpGuess {
-  playerId: string;
-  name: string;
-  text: string;
-  correct: boolean;
+  /** While someone's buzzed in: what this player's doing (null if they're out). */
+  reply: Reply | null;
 }
 
 export interface TossUpHostView {
@@ -50,11 +46,9 @@ export interface TossUpHostView {
   buzzerId: string | null;
   /** Milliseconds left in the current phase (e.g. time to answer). */
   msLeft: number;
-  /** Most recent answer attempt, so screens can show right/wrong. */
-  lastGuess: TossUpGuess | null;
+  /** The latest answers, once they're all in: the buzzer's first. Empty while there's a buzz to answer. */
+  answers: ShownAnswer[];
   players: TossUpPlayer[];
-  /** Who solved it, once solved. */
-  solvedBy: string | null;
 }
 
 export interface TossUpPlayerView extends GiveUpView {
@@ -72,11 +66,18 @@ export interface TossUpPlayerView extends GiveUpView {
   answering: boolean;
   lockedOut: boolean;
   buzzerName: string | null;
-  lastGuess: TossUpGuess | null;
-  solvedByName: string | null;
+  answers: ShownAnswer[];
+  /** Someone else has buzzed: this player can answer as well, or wait, and this is what they're doing. */
+  reply: Reply | null;
+  /** What they've answered so far. */
+  myAnswer: string;
+  /** What this player's answer just scored (0 until the answers are shown). */
+  gotPoints: number;
+  /** Tickets are on, so that's what they're answering for. */
+  tickets: boolean;
 }
 
-export type TossUpInput = { type: 'buzz' } | { type: 'answer'; text: string };
+export type TossUpInput = { type: 'buzz' } | { type: 'answer'; text: string } | { type: 'wait' } | { type: 'think' };
 
 /** Compares answers on letters only, so spacing, punctuation and "&" vs "AND" don't matter. */
 export function normalizeAnswer(text: string): string {

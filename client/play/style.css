@@ -229,6 +229,18 @@ button.server-link { margin-top: 32px; width: 100%; font-size: 16px; }
 .tu-timer { text-align: center; font-size: 40px; color: var(--text); }
 .tu-timer.low { color: var(--danger); }
 
+/* Someone else has buzzed: answer too, or wait. */
+.rc { display: flex; flex-direction: column; gap: 12px; margin-top: auto; padding-bottom: 8px; }
+.rc[hidden], .rc button[hidden] { display: none; }
+.rc button { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 18px 10px; font-size: 24px; }
+.rc small { font-size: 16px; font-weight: 500; }
+.rc small:empty { display: none; }
+.rc-answer { background: var(--correct); }
+.rc-wait { background: var(--panel-light); }
+.rc .chosen { outline: 4px solid var(--accent); }
+.rc.open { margin-top: 0; }
+.rc.open button { padding: 12px 10px; font-size: 19px; }
+
 /* ---------- Wheel settings, spin and results ---------- */
 
 .toggle {
@@ -755,6 +767,8 @@ button.server-link { margin-top: 32px; width: 100%; font-size: 16px; }
 }
 .bb-ring.red { background: #f472d0; }
 .bb-ring.white { background: #5ec8f2; }
+.bb-ring.gold { background: #ffc93c; }
+.bb-ring.black { background: #2b2360; }
 .bb-hex-back {
   position: absolute;
   clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%);
@@ -778,6 +792,8 @@ button.server-link { margin-top: 32px; width: 100%; font-size: 16px; }
 .bb-hex.current { background: var(--accent); color: var(--bg); }
 .bb-hex.red { background: #f472d0; color: var(--bg); }
 .bb-hex.white { background: #5ec8f2; color: var(--bg); }
+.bb-hex.gold { background: #ffc93c; color: var(--bg); }
+.bb-hex.black { background: #0b0820; color: #5d5493; }
 .bb-hex.path { filter: brightness(1.2); transform: scale(1); }
 .bb-letter {
   align-self: center;
@@ -794,6 +810,13 @@ button.server-link { margin-top: 32px; width: 100%; font-size: 16px; }
 }
 .bb-buzz { font-size: 44px; padding: 36px; border-radius: 24px; background: var(--danger); }
 .bb-buzz:disabled { opacity: 0.35; }
+.bb-offer { display: flex; flex-direction: column; gap: 14px; margin-top: auto; }
+.bb-offer[hidden], .bb-rules[hidden], .bb button[hidden] { display: none; }
+.bb-offer button { font-size: 28px; padding: 22px; }
+.bb-gold { background: #ffc93c; color: var(--bg); }
+.bb-rules { text-align: center; font-size: 19px; line-height: 1.4; }
+.bb-rules strong { font-size: 30px; color: #ffc93c; }
+.bb-rules p { margin: 12px 0 0; }
 /* The rest of a question not read out yet: takes its space, so the text doesn't jump as it grows. */
 .bb-unread { visibility: hidden; }
 

@@ -133,6 +133,11 @@ const count = (s: string, ch: string) => s.split(ch).length - 1;
 const standing = (s: string) => s.length - count(s, '.') - count(s, ' ');
 const rise = (n: number, step = 0.06, most = 1.6) => Math.min(most, 1 + n * step);
 
+/** Someone's answer to a buzz has gone in (see shared/everyoneAnswers.ts), right or not. */
+function replies(w: { players: { reply: string | null }[] }, n: { phase: string; players: { reply: string | null }[] }) {
+  n.players.forEach((p, i) => n.phase === 'buzzed' && p.reply === 'answered' && w.players[i]?.reply !== 'answered' && sound('lock'));
+}
+
 const GAMES: Record<string, Hear> = {
   // Side by side
   'sky-hop': boards<HopBoardState>((w, n, say) => {
@@ -425,7 +430,8 @@ const GAMES: Record<string, Hear> = {
     const letters = (v: TossUpHostView) => v.lines.join('').replace(/[^A-Z]/g, '').length;
     if (n.phase === 'buzzed' && w.phase === 'revealing') sound('buzzer');
     else if (n.phase === 'revealing' && letters(n) > letters(w)) sound('drip', { v: 0.7 });
-    if (n.lastGuess && JSON.stringify(n.lastGuess) !== JSON.stringify(w.lastGuess)) sound(n.lastGuess.correct ? 'right' : 'wrong');
+    replies(w, n);
+    if (n.answers.length && !w.answers.length) sound(n.answers.some((a) => a.correct) ? 'right' : 'wrong');
   }),
   trivia: view<TriviaHostView>((w, n) => quizReveal(w, n)),
   'trivia-quest': view<TriviaHostView>((w, n) => quizReveal(w, n)),
@@ -483,13 +489,20 @@ const GAMES: Record<string, Hear> = {
   conundrum: view<ConundrumHostView>((w, n) => {
     if (n.phase === 'solve' && w.phase === 'ready') sound('whoosh');
     if (n.phase === 'buzzed' && w.phase !== 'buzzed') sound('buzzer');
-    if (n.lastGuess && JSON.stringify(n.lastGuess) !== JSON.stringify(w.lastGuess)) sound(n.lastGuess.correct ? 'right' : 'wrong');
+    replies(w, n);
+    if (n.answers.length && !w.answers.length) sound(n.answers.some((a) => a.correct) ? 'right' : 'wrong');
     else if (n.phase === 'reveal' && w.phase !== 'reveal') sound('dud');
   }),
   blockbusters: view<BlockbustersHostView>((w, n) => {
     if (n.buzzer && !w.buzzer) sound('buzzer');
     if (n.correct !== null && w.correct === null) sound(n.correct ? 'right' : 'wrong');
     if (n.phase === 'question' && w.phase === 'pick') sound('whoosh');
+    if (n.phase === 'goldOffer' && w.phase !== 'goldOffer') sound('powerup');
+    if (n.phase === 'goldRush' && w.phase === 'goldOffer') sound('go');
+    if (!n.gold || !w.gold) return;
+    if (n.gold.current !== null && w.gold.current === null) sound('goldPick');
+    if (n.gold.last && n.gold.last.index !== w.gold.last?.index) sound(n.gold.last.right ? 'goldRight' : 'goldWrong');
+    if (n.gold.result && !w.gold.result) sound(n.gold.result === 'won' ? 'goldWin' : 'goldLose', { after: n.gold.result === 'time' ? 0 : 350 });
   }),
   concentration: view<ConcentrationHostView>((w, n) =>
     n.players.forEach((p, i) => {
@@ -635,7 +648,7 @@ function newPhase(v: AnyView) {
   clearTimeout(hurryTimer);
   setHurry(false);
   const long = (v.msLeft ?? 0) > 25_000;
-  if (long && ['play', 'race', 'playing', 'solve'].includes(v.phase)) hurryTimer = window.setTimeout(() => setHurry(true), v.msLeft! - 10_000);
+  if (long && ['play', 'race', 'playing', 'solve', 'goldRush'].includes(v.phase)) hurryTimer = window.setTimeout(() => setHurry(true), v.msLeft! - 10_000);
 }
 
 let lastRoom = '';
