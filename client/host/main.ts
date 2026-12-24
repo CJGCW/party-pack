@@ -29,6 +29,9 @@ import { BUMP_RING } from '../../shared/games/bumpRing';
 import { HEX_HEAT } from '../../shared/games/hexHeat';
 import { FRUIT_RUSH } from '../../shared/games/fruitRush';
 import { TUB_TOSS } from '../../shared/games/tubToss';
+import { WUMBLE_RUMBLE } from '../../shared/games/wumbleRumble';
+import { CRASH_COURSE } from '../../shared/games/crashCourse';
+import { WRONG_TURN } from '../../shared/games/wrongTurn';
 import { SKY_JOUST } from '../../shared/games/skyJoust';
 import { KEEP_GUARD } from '../../shared/games/keepGuard';
 import { BLAST_GRID } from '../../shared/games/blastGrid';
@@ -105,6 +108,9 @@ import { BumpRingScene } from './scenes/BumpRingScene';
 import { HexHeatScene } from './scenes/HexHeatScene';
 import { FruitRushScene } from './scenes/FruitRushScene';
 import { TubTossScene } from './scenes/TubTossScene';
+import { WumbleRumbleScene } from './scenes/WumbleRumbleScene';
+import { CrashCourseScene } from './scenes/CrashCourseScene';
+import { WrongTurnScene } from './scenes/WrongTurnScene';
 import { SkyJoustScene } from './scenes/SkyJoustScene';
 import { KeepGuardScene } from './scenes/KeepGuardScene';
 import { BlastGridScene } from './scenes/BlastGridScene';
@@ -201,6 +207,9 @@ const GAME_SCENES: Record<string, string> = {
   [HEX_HEAT.id]: HexHeatScene.KEY,
   [FRUIT_RUSH.id]: FruitRushScene.KEY,
   [TUB_TOSS.id]: TubTossScene.KEY,
+  [WUMBLE_RUMBLE.id]: WumbleRumbleScene.KEY,
+  [CRASH_COURSE.id]: CrashCourseScene.KEY,
+  [WRONG_TURN.id]: WrongTurnScene.KEY,
   [SKY_JOUST.id]: SkyJoustScene.KEY,
   [KEEP_GUARD.id]: KeepGuardScene.KEY,
   [BLAST_GRID.id]: BlastGridScene.KEY,
@@ -294,6 +303,9 @@ game.scene.add(BumpRingScene.KEY, BumpRingScene, false);
 game.scene.add(HexHeatScene.KEY, HexHeatScene, false);
 game.scene.add(FruitRushScene.KEY, FruitRushScene, false);
 game.scene.add(TubTossScene.KEY, TubTossScene, false);
+game.scene.add(WumbleRumbleScene.KEY, WumbleRumbleScene, false);
+game.scene.add(CrashCourseScene.KEY, CrashCourseScene, false);
+game.scene.add(WrongTurnScene.KEY, WrongTurnScene, false);
 game.scene.add(SkyJoustScene.KEY, SkyJoustScene, false);
 game.scene.add(KeepGuardScene.KEY, KeepGuardScene, false);
 game.scene.add(BlastGridScene.KEY, BlastGridScene, false);

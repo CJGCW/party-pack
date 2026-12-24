@@ -302,6 +302,8 @@ export interface ArtOptions {
   clock?: number;
   /** False to leave out the shadow at its feet, for something that draws its own. */
   shadow?: boolean;
+  /** Seen from behind, for someone facing away from the viewer. */
+  back?: boolean;
 }
 
 /** Each one keeps its own rhythm, so a crowd doesn't move in step. */
@@ -317,7 +319,7 @@ function stand(below: string, above: string, bob: string, topStyle = '', shadow 
 }
 
 /** A Wumble: shape, hat, eyes, feet. A -1 trait is left plain. */
-export function wumbleSvg(t: Traits, { clock = 0, shadow = true }: ArtOptions = {}) {
+export function wumbleSvg(t: Traits, { clock = 0, shadow = true, back = false }: ArtOptions = {}) {
   const [shape, hatI, eyesI, feetI] = t;
   const fit = BODIES[shape] ?? PLAIN;
   const seed = rhythm(t);
@@ -328,8 +330,10 @@ export function wumbleSvg(t: Traits, { clock = 0, shadow = true }: ArtOptions = 
   return stand(
     `<g class="cw-feet cw-f${feetI}">${feetSvg}</g>`,
     (BODY_ART[shape] ?? PLAIN_BODY) +
-      `<g transform="translate(0 ${fit.mouth})">${MOUTH}</g>` +
-      `<g class="cw-eyes" style="${delay(PERIODS.eyes, clock, seed * 2)}"><g transform="translate(0 ${fit.eyes[0]}) scale(${fit.eyes[1]})">${eyes(eyesI)}</g></g>` +
+      (back
+        ? ''
+        : `<g transform="translate(0 ${fit.mouth})">${MOUTH}</g>` +
+          `<g class="cw-eyes" style="${delay(PERIODS.eyes, clock, seed * 2)}"><g transform="translate(0 ${fit.eyes[0]}) scale(${fit.eyes[1]})">${eyes(eyesI)}</g></g>`) +
       `<g class="cw-hat" style="${delay(PERIODS.hat, clock, seed * 1.3)}"><g transform="translate(0 ${hatI === 4 ? fit.horns[1] : fit.hat})">${hat(hatI, fit.horns[0])}</g></g>`,
     delay(PERIODS.bob, clock, seed),
     feetI === 2 ? ` style="${boing}"` : '',
@@ -338,7 +342,7 @@ export function wumbleSvg(t: Traits, { clock = 0, shadow = true }: ArtOptions = 
 }
 
 /** A robot cousin: colour, chest mark, what's on top, what's underneath. */
-export function botSvg(t: Traits, { clock = 0, shadow = true }: ArtOptions = {}) {
+export function botSvg(t: Traits, { clock = 0, shadow = true, back = false }: ArtOptions = {}) {
   const [colour, mark, topI, baseI] = t;
   const seed = rhythm(t);
   return stand(
@@ -346,10 +350,13 @@ export function botSvg(t: Traits, { clock = 0, shadow = true }: ArtOptions = {})
     `<g class="cw-hat" style="${delay(PERIODS.hat, clock, seed * 1.3)}">${botTop(topI)}</g>` +
       `<g fill="${STEEL}" ${bink()}><rect x="-33" y="-6" width="8" height="14" rx="3"/><rect x="25" y="-6" width="8" height="14" rx="3"/></g>` +
       `<rect x="-28" y="-22" width="56" height="51" rx="9" fill="url(#cw-bot${colour})" ${bink(2.4)}/>` +
-      `<rect x="-23" y="-18.5" width="46" height="16" rx="6" fill="#241a3d"/>` +
-      `<g class="cw-eyes" style="${delay(PERIODS.eyes, clock, seed * 2)}">${screenEye(-11)}${screenEye(11)}</g>` +
-      `<path d="M-4.5-8Q0-5 4.5-8" fill="none" stroke="${SCREEN}" stroke-width="1.8" stroke-linecap="round"/>` +
-      `<rect x="-18" y="-.5" width="36" height="26.5" rx="6" fill="${CREAM}" ${bink(1.8)}/><path transform="translate(0 12.7)" d="${MARKS[mark]}" fill="${BOT_LINE}"/>` +
+      (back
+        ? // A hatch with air slots, where the face and the chest mark would be.
+          `<rect x="-18" y="-14" width="36" height="35" rx="6" fill="${STEEL}" ${bink(1.8)}/><path d="M-10-5H10M-10 3.5H10M-10 12H10" stroke="${BOT_LINE}" stroke-width="3" stroke-linecap="round"/>`
+        : `<rect x="-23" y="-18.5" width="46" height="16" rx="6" fill="#241a3d"/>` +
+          `<g class="cw-eyes" style="${delay(PERIODS.eyes, clock, seed * 2)}">${screenEye(-11)}${screenEye(11)}</g>` +
+          `<path d="M-4.5-8Q0-5 4.5-8" fill="none" stroke="${SCREEN}" stroke-width="1.8" stroke-linecap="round"/>` +
+          `<rect x="-18" y="-.5" width="36" height="26.5" rx="6" fill="${CREAM}" ${bink(1.8)}/><path transform="translate(0 12.7)" d="${MARKS[mark]}" fill="${BOT_LINE}"/>`) +
       `<g fill="${BOT_LINE}" opacity=".55"><circle cx="-23" cy="3" r="1.5"/><circle cx="23" cy="3" r="1.5"/><circle cx="-23" cy="23.5" r="1.5"/><circle cx="23" cy="23.5" r="1.5"/></g>`,
     delay(PERIODS.bob, clock, seed),
     '',

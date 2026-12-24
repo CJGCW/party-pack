@@ -48,6 +48,9 @@ import type { TankWorld } from '../../../shared/games/tankYard';
 import type { TossUpHostView } from '../../../shared/games/tossUp';
 import type { TriviaHostView } from '../../../shared/games/trivia';
 import type { TossWorld } from '../../../shared/games/tubToss';
+import { WORLD_W as COURSE_W, type CrashWorld } from '../../../shared/games/crashCourse';
+import type { TurnWorld } from '../../../shared/games/wrongTurn';
+import { TABLE_L, type RumbleWorld } from '../../../shared/games/wumbleRumble';
 import type { TwentyOneHostView } from '../../../shared/games/twentyOne';
 import type { UnblockState } from '../../../shared/games/unblockCar';
 import type { RescueState } from '../../../shared/games/walkerRescue';
@@ -68,7 +71,7 @@ const TUNES: Record<string, Style | null> = {
   'note-rush': null, 'power-beat': null, external: null,
   'wordle-race': 'quiz', 'toss-up': 'quiz', trivia: 'quiz', 'trivia-quest': 'quiz', 'pick-em': 'quiz', 'pick-em-coop': 'quiz', 'rack-attack': 'quiz', 'clue-crew': 'sneaky', concentration: 'puzzle', blockbusters: 'quiz', twentyOne: 'lobby', 'longest-word': 'quiz',
   'peg-drop': 'drift', 'maze-race': 'chase', 'star-splat': 'sport', 'cave-flyer': 'arcade', stacker: 'arcade', 'tile-tilt': 'sport', 'tempest-run': 'chase', 'helix-drop': 'arcade', 'sky-hop': 'bounce', 'snow-chase': 'chase', 'road-hop': 'bounce',
-  poppit: 'puzzle', 'unblock-car': 'puzzle', blackout: 'sneaky', 'short-fuse': 'battle', detour: 'chase', minesweeper: 'sneaky', 'pipe-flow': 'puzzle', 'light-trails': 'arcade', 'bump-ring': 'sport', 'hex-heat': 'battle', 'fruit-rush': 'bounce', 'tub-toss': 'sport',
+  poppit: 'puzzle', 'unblock-car': 'puzzle', blackout: 'sneaky', 'short-fuse': 'battle', detour: 'chase', minesweeper: 'sneaky', 'pipe-flow': 'puzzle', 'light-trails': 'arcade', 'bump-ring': 'sport', 'hex-heat': 'battle', 'fruit-rush': 'bounce', 'tub-toss': 'sport', 'wumble-rumble': 'bounce', 'crash-course': 'chase', 'wrong-turn': 'sneaky',
   'sky-joust': 'battle', 'keep-guard': 'battle', 'blast-grid': 'battle', 'tank-yard': 'battle', 'bubble-brawl': 'bounce', 'gem-rush': 'puzzle', 'brick-bash': 'arcade', 'castle-crush': 'battle', 'strike-zone': 'sport', 'curl-up': 'lobby', 'idol-tower': 'sneaky', 'ink-run': 'puzzle', 'gizmo-goal': 'puzzle',
   snatch: 'sneaky', 'rock-solid': 'bounce', 'flag-signal': 'dance', 'wind-up': 'bounce', 'pop-chain': 'drift', 'head-ball': 'sport', 'moon-drop': 'drift', 'dodge-box': 'chase', 'bar-dash': 'dance', 'ball-count': 'sneaky', 'crowd-spot': 'sneaky', 'face-fix': 'lobby', 'sketch-it': 'lobby', 'glide-drop': 'drift', 'marble-rally': 'arcade', 'maze-muncher': 'arcade', 'walker-rescue': 'puzzle', 'castle-siege': 'battle', woochaware: 'dance',
   'two-doors': 'puzzle', 'picky-eater': 'lobby', 'seating-chart': 'puzzle', lookalikes: 'sneaky', 'room-sort': 'puzzle', 'line-up': 'sneaky', 'lens-lab': 'drift', switchback: 'puzzle', 'stepping-stones': 'drift',
@@ -259,6 +262,51 @@ const GAMES: Record<string, Hear> = {
     const heardAlready = new Set(w.events.map((e) => e.id));
     for (const e of n.events) if (!heardAlready.has(e.id)) sound(({ in: 'splash', tip: 'crash', clack: 'clack' } as const)[e.kind]);
     if (n.balls.some((b) => !w.balls.some((o) => o.id === b.id))) sound('launch');
+  }),
+  'wrong-turn': arena<TurnWorld>((w, n) => {
+    n.runners.forEach((r, i) => {
+      const was = w.runners[i];
+      if (!was) return;
+      if (r.doing === 'caught' && was.doing !== 'caught') {
+        // Each monster has its own voice.
+        sound('roar', { k: 0.75 + ((r.monster ?? '').length % 5) * 0.16 });
+        sound('bonk', { after: 180, v: 0.7 });
+      }
+      if (r.doing !== 'caught' && was.doing === 'caught') sound('whoosh', { v: 0.8, k: 0.8 });
+      if (r.outMs !== null && was.outMs === null) sound('fanfare');
+      // (Only once they're further than they've been, so it can't tell anyone they've gone the right way.)
+      else if (r.best > was.best && r.outMs === null) sound('ding', { k: 0.9 + r.best * 0.12, v: 0.7, after: 900 });
+    });
+    if (n.lastCallMs !== null && w.lastCallMs !== null && Math.ceil(n.lastCallMs / 1000) < Math.ceil(w.lastCallMs / 1000) && n.lastCallMs < 5_500) sound('beep', { v: 0.6 });
+  }),
+  'crash-course': arena<CrashWorld>((w, n) => {
+    if (n.crashes > w.crashes) {
+      sound('boom', from(n.crashAt?.x ?? COURSE_W / 2, COURSE_W));
+      sound('crash', { after: 90, v: 0.8 });
+    }
+    // Each player's dots climb a scale, so a good run sounds like one. Shared ones ring.
+    n.cars.forEach((c, i) => {
+      const was = w.cars[i];
+      if (!was) return;
+      if (c.score > was.score) sound(c.score - was.score > 1 ? 'coin' : 'chomp', { ...from(c.x, COURSE_W), k: (i ? 1.25 : 1) + (c.score % 12) * 0.04, v: 0.7 });
+      if (c.gas && !was.gas && !c.wrecked) sound('boost', { ...from(c.x, COURSE_W), v: 0.4 });
+    });
+    if (n.switches > w.switches) sound('slide', { v: 0.8, k: 1.2 });
+    if (n.refills > w.refills) sound('sparkle', { v: 0.9 });
+  }),
+  'wumble-rumble': arena<RumbleWorld>((w, n) => {
+    // The Wumble's end is on the left of the TV, the robot's on the right.
+    if (n.hits > w.hits) sound(n.hitAt?.y ? 'clang' : 'splat', from(n.hitAt?.y ?? 0, TABLE_L));
+    if (n.clacks > w.clacks) sound('clack', from(n.clackAt?.y ?? 0, TABLE_L));
+    n.fighters.forEach((f, i) => {
+      const was = w.fighters[i]?.doing;
+      if (f.doing === 'lift' && was !== 'lift') sound('hop', { ...from(i * TABLE_L, TABLE_L), v: 0.6 });
+    });
+    n.balls.forEach((b) => {
+      const was = w.balls[b.id]?.at;
+      if (b.at === 'roll' && was !== 'roll') sound('slide', { ...from(b.y, TABLE_L), k: 0.8 });
+      else if (b.at === 'rest' && was === 'roll') sound('thunk', { ...from(b.y, TABLE_L), v: 0.35, k: 1.5 });
+    });
   }),
   'sky-joust': arena<JoustWorld>((w, n) => {
     if (n.bounces > w.bounces) sound('clang');

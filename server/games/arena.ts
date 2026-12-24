@@ -102,8 +102,14 @@ export abstract class ArenaGame<W, S, P> implements MiniGame {
     }
     const going = [...this.entries.values()].filter((e) => e.endedAtMs === null).length;
     if (going === 0 || (this.options.lastOneStanding && this.entries.size > 1 && going <= 1)) return this.endRound();
+    if (this.finished(this.world)) return this.endRound();
     for (const id of this.entries.keys()) this.syncPlayer(id, true);
     if (++this.ticks % (this.options.hostEveryTicks ?? 1) === 0) this.syncHost();
+  }
+
+  /** Whether a round's over before its time, though nobody's out of it. */
+  protected finished(_world: W): boolean {
+    return false;
   }
 
   /** Whether a player's still in this round. */

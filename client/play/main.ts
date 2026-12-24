@@ -33,6 +33,9 @@ import { BUMP_RING } from '../../shared/games/bumpRing';
 import { HEX_HEAT } from '../../shared/games/hexHeat';
 import { FRUIT_RUSH } from '../../shared/games/fruitRush';
 import { TUB_TOSS } from '../../shared/games/tubToss';
+import { WUMBLE_RUMBLE } from '../../shared/games/wumbleRumble';
+import { CRASH_COURSE } from '../../shared/games/crashCourse';
+import { WRONG_TURN } from '../../shared/games/wrongTurn';
 import { SKY_JOUST } from '../../shared/games/skyJoust';
 import { KEEP_GUARD } from '../../shared/games/keepGuard';
 import { BLAST_GRID } from '../../shared/games/blastGrid';
@@ -109,6 +112,9 @@ import { createBumpRing } from './games/bumpRing';
 import { createHexHeat } from './games/hexHeat';
 import { createFruitRush } from './games/fruitRush';
 import { createTubToss } from './games/tubToss';
+import { createWumbleRumble } from './games/wumbleRumble';
+import { createCrashCourse } from './games/crashCourse';
+import { createWrongTurn } from './games/wrongTurn';
 import { createSkyJoust } from './games/skyJoust';
 import { createKeepGuard } from './games/keepGuard';
 import { createBlastGrid } from './games/blastGrid';
@@ -206,6 +212,9 @@ const CONTROLLERS: Record<string, ControllerFactory> = {
   [HEX_HEAT.id]: createHexHeat,
   [FRUIT_RUSH.id]: createFruitRush,
   [TUB_TOSS.id]: createTubToss,
+  [WUMBLE_RUMBLE.id]: createWumbleRumble,
+  [CRASH_COURSE.id]: createCrashCourse,
+  [WRONG_TURN.id]: createWrongTurn,
   [SKY_JOUST.id]: createSkyJoust,
   [KEEP_GUARD.id]: createKeepGuard,
   [BLAST_GRID.id]: createBlastGrid,
