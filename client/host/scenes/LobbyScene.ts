@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import QRCode from 'qrcode';
-import { MAX_PLAYERS, type GameInfo, type RoomState, type WheelEntry } from '../../../shared/protocol';
+import { MAX_PLAYERS, choiceApplies, type GameInfo, type RoomState, type WheelEntry } from '../../../shared/protocol';
 import { listen, net, socket } from '../net';
 import { COLORS, WIDTH, addBackdrop, hex, panel, text, toast } from '../theme';
 
@@ -96,7 +96,7 @@ export class LobbyScene extends Phaser.Scene {
     const groupNote = (e: WheelEntry) => {
       // Lobby choices: what was picked in each row, e.g. "(Easy / Hard)".
       if (e.choices) {
-        const picked = e.choices.map((c) => {
+        const picked = e.choices.filter((c) => choiceApplies(c, state.settings.choices?.[e.id])).map((c) => {
           const value = state.settings.choices?.[e.id]?.[c.id];
           return c.options.find((o) => o.id === value)?.label ?? c.options.filter((o) => !o.extra).map((o) => o.label).join(' / ');
         });

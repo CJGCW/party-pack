@@ -3,7 +3,7 @@ import { TWO_DOORS, PICKY_EATER, SEATING_CHART, LOOKALIKES, ROOM_SORT, LINE_UP, 
 import { createTwoDoors, createPickyEater, createSeatingChart, createLookalikes, createRoomSort, createLineUp, createLensLab, createSwitchback, createSteppingStones } from './games/wumblePuzzles';
 import { resetClock, syncClock } from '../clock';
 import { io, type Socket } from 'socket.io-client';
-import { ANY_OPTION, MAX_NAME_LENGTH, roundOf, MAX_PUZZLES, MAX_ROUNDS, MIN_PUZZLES, MIN_ROUNDS, type ClientToServerEvents, type FlaggableQuestion, type GiveUpView, type CallState, type GroupSettings, type RoomState, type PlayStyle, type WheelEntry, type ServerToClientEvents } from '../../shared/protocol';
+import { ANY_OPTION, choiceApplies, MAX_NAME_LENGTH, roundOf, MAX_PUZZLES, MAX_ROUNDS, MIN_PUZZLES, MIN_ROUNDS, type ClientToServerEvents, type FlaggableQuestion, type GiveUpView, type CallState, type GroupSettings, type RoomState, type PlayStyle, type WheelEntry, type ServerToClientEvents } from '../../shared/protocol';
 import { CLUE_CREW } from '../../shared/games/clueCrew';
 import { BLOCKBUSTERS } from '../../shared/games/blockbusters';
 import { CONCENTRATION } from '../../shared/games/concentration';
@@ -612,6 +612,7 @@ function wheelSettings(isVip: boolean): Node[] {
     const button = (label: string, chosen: boolean, onclick: () => void) => h('button', { class: chosen ? 'on' : '', disabled: !isVip, onclick }, label);
     const rows: Node[] = [];
     for (const choice of entry.choices ?? []) {
+      if (!choiceApplies(choice, values)) continue;
       const value = values[choice.id] ?? ANY_OPTION;
       const plain = choice.options.filter((o) => !o.extra);
       const two = plain.length === 2;

@@ -89,9 +89,10 @@ export interface MiniGameDefinition {
   paysTickets?(choices: Record<string, string> | undefined): boolean;
   /**
    * Games played after rounds: asked at the start of each session. True means rounds carry on,
-   * however many the lobby set, until the game calls GameContext.endSession.
+   * however many the lobby set, until the game calls GameContext.endSession. Asked again after
+   * each time it's played: once it's false, the lobby's number applies after all.
    */
-  endlessSession?(choices: Record<string, string> | undefined): boolean;
+  endlessSession?(choices: Record<string, string> | undefined, players: number): boolean;
   /** Callable games (GameInfo.calls): calls each player gets, asked at the start of each session (e.g. read from a file). 0 means it's automatic (see CallInfo.perPlayer). */
   callsPerPlayer?(): number;
   /** Callable games: which options can be called, given the lobby choices (all of them if missing). */

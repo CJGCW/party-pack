@@ -442,15 +442,19 @@ export class Room {
     if (pool.length + otherPool.length === 0) return 'None of the chosen games work with this many players.';
 
     for (const p of this.players.values()) p.score = 0;
-    const after = WHEEL_ENTRIES.find((e) => e.afterRounds && this.settings.enabled.includes(e.id));
-    const endless = !!after && !!findGame(after.gameId)?.endlessSession?.(this.settings.choices[after.id]);
-    this.session = { round: 0, totalRounds: endless ? null : this.settings.rounds, pool, otherPool, losers: [] };
+    this.session = { round: 0, totalRounds: this.endless(players) ? null : this.settings.rounds, pool, otherPool, losers: [] };
     const callable = this.callable();
     const perPlayer = callable ? (callable.def.callsPerPlayer?.() ?? callable.def.info.calls!.perPlayer) : 0;
     this.callsLeft = new Map([...this.players.values()].map((p) => [p.id, perPlayer]));
     this.callsAutomatic = !!callable && perPlayer === 0;
     this.nextRound();
     return null;
+  }
+
+  /** Whether the after-round game that's on keeps the session going until it says otherwise. */
+  private endless(players: number) {
+    const after = WHEEL_ENTRIES.find((e) => e.afterRounds && this.settings.enabled.includes(e.id));
+    return !!after && !!findGame(after.gameId)?.endlessSession?.(this.settings.choices[after.id], players);
   }
 
   /** The after-round game that's on, if players call it (GameInfo.calls), and what can be called given the lobby choices. */
@@ -707,6 +711,8 @@ export class Room {
     if (!this.afterRound) this.session.losers = this.roundResult().losers;
     // After a wheel game, any game that's played after rounds; then the standings.
     if (!this.afterRound && this.startAfterRound()) return;
+    // Nothing can end it any more (what could has run out): back to a set number of rounds.
+    if (this.afterRound && this.session.totalRounds === null && !this.endless(this.players.size)) this.session.totalRounds = Math.max(this.session.round, this.settings.rounds);
     this.showStandings();
   }
 

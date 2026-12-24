@@ -142,6 +142,12 @@ so the round counts in the standings like any other; losing or a draw scores not
 and losers, as the VIP said them, play any game that's played after rounds, and a loser picks the next wheel. The list is saved when the VIP taps away from the box, and with other games listed the
 app's own games can all be turned off. (`shared/games/external.ts`, `server/games/external.ts`.)
 
+**What's kept between nights.** `saves/` (not committed) holds `tickets.json`, everyone's ticket
+balance and what they've won, by player name, and `results.jsonl`, a line for each player and puzzle
+(result, share, tickets, time) for tuning `shared/tickets/pots.json`. The VIP can reset balances and wins
+from **Saved tickets and wins** at the bottom of the lobby. A `tickets.json` that can't be read is set
+aside under another name, never written over. `PARTY_PACK_SAVES` puts the folder somewhere else.
+
 **Calling a round.** A game played after rounds (`GameInfo.afterRounds`) can be *callable*
 (`GameInfo.calls`): then it isn't played after every round, only after a round a player calls
 it for. Once the wheel stops, phones with calls left get a button for each option (plus **No

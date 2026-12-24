@@ -150,6 +150,34 @@ const EFFECTS = {
   zap: (p: Pen) => p.tone({ f: 1900, to: 140, ms: 260, type: 'sawtooth', v: 0.13, cut: 4500 }),
   clap: (p: Pen) => [0, 11, 24].forEach((after) => p.hiss({ ms: after === 24 ? 130 : 18, cut: 1500, v: 0.25, after, q: 0.9 })),
 
+  // Between games: a shop's bell, its till, something arriving, a deflection, a stamp.
+  shopBell: (p: Pen) => {
+    p.tone({ f: 1760, ms: 700, v: 0.16 });
+    p.tone({ f: 2637, ms: 380, v: 0.07 });
+    p.tone({ f: 1397, ms: 900, v: 0.16, after: 170 });
+    p.tone({ f: 2093, ms: 420, v: 0.06, after: 170 });
+  },
+  till: (p: Pen) => {
+    p.hiss({ ms: 50, cut: 1500, v: 0.22, q: 1.6 });
+    p.hiss({ ms: 110, cut: 900, cutTo: 2200, v: 0.16, after: 60 });
+    run(p, [2093, 2637], 60, { ms: 420, type: 'triangle', v: 0.17, after: 150 });
+  },
+  arrive: (p: Pen) => {
+    p.tone({ f: 98, to: 92, ms: 700, type: 'sawtooth', v: 0.2, cut: 900, cutTo: 250, hold: 250 });
+    run(p, [294, 277, 208], 150, { ms: 260, type: 'triangle', v: 0.24 });
+    p.tone({ f: 104, to: 48, ms: 420, v: 0.4, after: 450 });
+  },
+  deflect: (p: Pen) => {
+    p.hiss({ ms: 60, cut: 2800, v: 0.3, q: 1.2 });
+    for (const f of [523, 787, 1244]) p.tone({ f, to: f * 0.99, ms: 620, type: 'triangle', v: 0.13 });
+    p.tone({ f: 1568, to: 3136, ms: 260, v: 0.06, after: 80 });
+  },
+  stamp: (p: Pen) => {
+    p.hiss({ ms: 70, cut: 700, kind: 'lowpass', v: 0.5 });
+    p.tone({ f: 160, to: 80, ms: 130, v: 0.45 });
+    run(p, [784, 988, 1319], 70, { ms: 240, type: 'triangle', v: 0.17, after: 170 });
+  },
+
   // Gold Rush: coins and a pickaxe.
   goldPick: (p: Pen) => {
     p.hiss({ ms: 40, cut: 2600, v: 0.2 });
@@ -179,6 +207,7 @@ const LOUD: Record<Effect, number> = {
   crank: 16, thud: 3.1, thunk: 2.2, clack: 4.7, clang: 2.2, bonk: 1.8, splat: 2.6, brick: 6, crunch: 11, glass: 2.9, crash: 4.3, boom: 3.7, pins: 2.9,
   pop: 2.7, shot: 1.9, launch: 2, splash: 3.6, drip: 2.3, chomp: 4.6, gobble: 3.6, card: 9.1, stone: 4.9, roar: 1.7, zap: 5.1, clap: 4.2,
   goldPick: 3, goldRight: 2.4, goldWrong: 2.4, goldTick: 4.5, goldWin: 2, goldLose: 2.2,
+  shopBell: 2.4, till: 3, arrive: 1.8, deflect: 2.4, stamp: 2.2,
 };
 export const EFFECT_NAMES = Object.keys(EFFECTS) as Effect[];
 

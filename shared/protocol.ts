@@ -78,7 +78,13 @@ export interface GameChoice {
   noAny?: boolean;
   /** Adds a "Neither"/"None" option, which takes the game off the wheel (and hides the rows after it). */
   canTurnOff?: boolean;
+  /** Only means anything (and is only shown) while another of the game's rows is on this option. */
+  onlyWith?: { choice: string; option: string };
 }
+
+/** Whether a choice row counts, given what's picked in the others. */
+export const choiceApplies = (choice: GameChoice, values: Record<string, string> | undefined) =>
+  !choice.onlyWith || values?.[choice.onlyWith.choice] === choice.onlyWith.option;
 
 /** "3 of 5", or just "3" for a session with no set length. */
 export const roundOf = (session: { round: number; totalRounds: number | null }) =>
