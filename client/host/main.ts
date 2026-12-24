@@ -143,6 +143,8 @@ import { SpinnerScene } from './scenes/SpinnerScene';
 import { StandingsScene } from './scenes/StandingsScene';
 import { TossUpScene } from './scenes/TossUpScene';
 import { TriviaScene } from './scenes/TriviaScene';
+import { DareScene, GambleScene } from './scenes/GambleScene';
+import { GAMBLE } from '../../shared/tickets/gambles';
 import { NoRobotsScene } from './scenes/NoRobotsScene';
 import { TwentyOneScene } from './scenes/TwentyOneScene';
 import { WoochaWareScene } from './scenes/WoochaWareScene';
@@ -183,6 +185,7 @@ const GAME_SCENES: Record<string, string> = {
   [BLOCKBUSTERS.id]: BlockbustersScene.KEY,
   [CONCENTRATION.id]: ConcentrationScene.KEY,
   [NO_ROBOTS.id]: NoRobotsScene.KEY,
+  [GAMBLE]: GambleScene.KEY,
   [TWENTY_ONE.id]: TwentyOneScene.KEY,
   [RACK_ATTACK.id]: RackAttackScene.KEY,
   [LONGEST_WORD.id]: LongestWordScene.KEY,
@@ -292,6 +295,8 @@ game.scene.add(ClueCrewScene.KEY, ClueCrewScene, false);
 game.scene.add(BlockbustersScene.KEY, BlockbustersScene, false);
 game.scene.add(ConcentrationScene.KEY, ConcentrationScene, false);
 game.scene.add(NoRobotsScene.KEY, NoRobotsScene, false);
+game.scene.add(GambleScene.KEY, GambleScene, false);
+game.scene.add(DareScene.KEY, DareScene, false);
 game.scene.add(TwentyOneScene.KEY, TwentyOneScene, false);
 game.scene.add(RackAttackScene.KEY, RackAttackScene, false);
 game.scene.add(LongestWordScene.KEY, LongestWordScene, false);
@@ -391,9 +396,15 @@ function showSceneFor(state: RoomState) {
   // through starting (which still draws and listens but isn't "active").
   const idle = [Phaser.Scenes.PENDING, Phaser.Scenes.SHUTDOWN, Phaser.Scenes.DESTROYED];
   for (const s of game.scene.getScenes(false)) {
-    if (s.scene.key !== key && !idle.includes(s.sys.settings.status)) game.scene.stop(s.scene.key);
+    if (s.scene.key !== key && s.scene.key !== DareScene.KEY && !idle.includes(s.sys.settings.status)) game.scene.stop(s.scene.key);
   }
   if (!game.scene.getScene(key)?.sys.isActive()) game.scene.start(key);
+  // What the Queen's dared someone to do goes over the top of the game they're doing it in.
+  const dared = state.phase === 'game' && !!(net.gameView as { dare?: unknown } | null)?.dare;
+  const on = !!game.scene.getScene(DareScene.KEY)?.sys.isActive();
+  if (dared && !on) game.scene.start(DareScene.KEY);
+  else if (!dared && on) game.scene.stop(DareScene.KEY);
+  if (dared) game.scene.bringToTop(DareScene.KEY);
 }
 
 net.events.on('room', (state: RoomState) => {

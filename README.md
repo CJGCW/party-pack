@@ -148,6 +148,13 @@ Double stakes, Winner takes all, Call it, Veto or Bounty Hunting. Pick the next 
 wheel. Names, prices and wording are in `shared/tickets/modifiers.json`, and what they do to a game's
 tickets in `shared/tickets/modifiers.ts`. `results.jsonl` keeps what everyone earned before any of it.
 
+**Tickets: the Queen's gambles.** After each game that pays tickets (and the Ticket Counter), everyone with at
+least 10 tickets has a 5% chance of being stopped by Queen Wumble, who offers them one of eight gambles: they bet
+as much as they like on their phone, or say no, while everyone watches on the TV. The odds are in
+`shared/tickets/odds.ts` and pay back about 90% on average. If the server stops part way, the bet's given back.
+To try one out, `"gamble": "Alex: derby"` in `party-pack.config.json` (or `PARTY_PACK_GAMBLE`) stops that player after
+every game with that gamble; the ids are in `shared/tickets/gambles.ts`, and a name alone gets any of them.
+
 **What's kept between nights.** `saves/` (not committed) holds `tickets.json`, everyone's ticket
 balance and what they've won, by player name, and `results.jsonl`, a line for each player and puzzle
 (result, share, tickets, time) for tuning `shared/tickets/pots.json`. The VIP can reset balances and wins

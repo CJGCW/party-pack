@@ -95,6 +95,8 @@ import { createBlockbusters } from './games/blockbusters';
 import { createClueCrew } from './games/clueCrew';
 import { createConcentration } from './games/concentration';
 import { createExternal } from './games/external';
+import { GAMBLE } from '../../shared/tickets/gambles';
+import { createGamble } from './games/gamble';
 import { createNoRobots } from './games/noRobots';
 import { createTwentyOne } from './games/twentyOne';
 import { createLongestWord } from './games/longestWord';
@@ -200,6 +202,7 @@ const CONTROLLERS: Record<string, ControllerFactory> = {
   [BLOCKBUSTERS.id]: createBlockbusters,
   [CONCENTRATION.id]: createConcentration,
   [NO_ROBOTS.id]: createNoRobots,
+  [GAMBLE]: createGamble,
   [TWENTY_ONE.id]: createTwentyOne,
   [RACK_ATTACK.id]: createRackAttack,
   [LONGEST_WORD.id]: createLongestWord,

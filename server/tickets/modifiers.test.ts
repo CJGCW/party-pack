@@ -129,7 +129,7 @@ function begin(players: string, holding: Record<string, ModifierId[]>, { games =
     for (const [id, all] of Object.entries(holding)) for (const m of all) ledger.player(id).holding[m] = true;
   });
   const pool = room.state().wheelEntries.filter((e) => games.includes(e.gameId)).map((e) => e.id);
-  room.settings = { ...room.settings, externalGames: external, rounds: 3, puzzlesPerRound: 1, enabled: [...pool, 'test-shop'], choices: { ...room.settings.choices, 'test-shop': { style: 'on', modifiers: 'on', ...choices } } };
+  room.settings = { ...room.settings, externalGames: external, rounds: 3, puzzlesPerRound: 1, enabled: [...pool, 'test-shop'], choices: { ...room.settings.choices, 'test-shop': { style: 'on', modifiers: 'on', gambles: 'off', ...choices } } };
   assert.equal(room.startSession(), null);
 }
 const stop = () => mock.timers.tick(room.state().spin!.stopsInMs);

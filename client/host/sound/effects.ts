@@ -197,6 +197,15 @@ const EFFECTS = {
     run(p, [392, 370, 349, 262], 190, { ms: 300, type: 'triangle', v: 0.24 });
     p.hiss({ ms: 600, cut: 500, cutTo: 120, v: 0.25, after: 570 });
   },
+  /** A robot, pleased with itself: ha, ha, ha, ha, haa. */
+  robotLaugh: (p: Pen) => {
+    [0, 170, 340, 510, 680].forEach((after, i) => {
+      const f = 250 - i * 22;
+      const ms = i === 4 ? 420 : 110;
+      p.tone({ f: f * 1.25, to: f * 0.8, ms, type: 'square', v: 0.12, cut: 1300, after });
+      p.tone({ f: f * 2.5, to: f * 1.6, ms, type: 'sawtooth', v: 0.05, cut: 2200, after });
+    });
+  },
 };
 
 export type Effect = keyof typeof EFFECTS;
@@ -207,7 +216,7 @@ const LOUD: Record<Effect, number> = {
   crank: 16, thud: 3.1, thunk: 2.2, clack: 4.7, clang: 2.2, bonk: 1.8, splat: 2.6, brick: 6, crunch: 11, glass: 2.9, crash: 4.3, boom: 3.7, pins: 2.9,
   pop: 2.7, shot: 1.9, launch: 2, splash: 3.6, drip: 2.3, chomp: 4.6, gobble: 3.6, card: 9.1, stone: 4.9, roar: 1.7, zap: 5.1, clap: 4.2,
   goldPick: 3, goldRight: 2.4, goldWrong: 2.4, goldTick: 4.5, goldWin: 2, goldLose: 2.2,
-  shopBell: 2.4, till: 3, arrive: 1.8, deflect: 2.4, stamp: 2.2,
+  shopBell: 2.4, till: 3, arrive: 1.8, deflect: 2.4, stamp: 2.2, robotLaugh: 1.8,
 };
 export const EFFECT_NAMES = Object.keys(EFFECTS) as Effect[];
 

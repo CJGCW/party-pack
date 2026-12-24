@@ -24,7 +24,8 @@ import {
 import { EXTERNAL, externalEntry, parseExternalGames } from '../shared/games/external';
 import { PICK_EM, PICK_EM_COOP } from '../shared/games/pickEm';
 import { TRIVIA, TRIVIA_QUEST } from '../shared/games/trivia';
-import { MODIFIERS_SWITCH, SHIELDS_SWITCH, WINDOW_MS, settle, type OwedBounty } from '../shared/tickets/modifiers';
+import { GAMBLE, GAMBLE_CHANCE, GAMBLE_IDS, LEAST_BET, isGamble, type GambleId } from '../shared/tickets/gambles';
+import { GAMBLES_SWITCH, MODIFIERS_SWITCH, SHIELDS_SWITCH, WINDOW_MS, settle, type OwedBounty } from '../shared/tickets/modifiers';
 import { Payout, type Earned, type PuzzleResult } from '../shared/tickets/tickets';
 import { STANDINGS_MS } from '../shared/timing';
 import { PLAYABLE, WOOCHAWARE, findMicrogame } from '../shared/games/woochaware';
@@ -34,7 +35,9 @@ import { GAMES, findGame } from './games';
 import type { GameOptions, MiniGame, RoundResult } from './games/MiniGame';
 import type { WheelKind } from '../shared/protocol';
 import { saveResults } from './saves';
-import { ledger } from './tickets/ledger';
+import { daresFor, type DareOffer } from './tickets/dares';
+import { Gamble, giveBackBets } from './tickets/gambles';
+import { ledger, nameKey } from './tickets/ledger';
 import { RoundModifiers, findable, giveBackUnfinished, giveModifiers } from './tickets/modifiers';
 
 export interface SocketData {
@@ -53,6 +56,8 @@ interface Player extends PlayerInfo {
 
 /** Rooms with no host and no connected players are removed after this long. */
 const EMPTY_ROOM_TTL_MS = 10 * 60 * 1000;
+/** What the Queen offered last, in the ledger. */
+const LAST_GAMBLE = 'lastGamble';
 const CODE_LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'; // no I or O, they look like 1 and 0
 
 /** How long the wheel spins, then how long it shows the chosen game before starting it. */
@@ -231,6 +236,8 @@ export class Room {
   private nextFlagKey = 1;
   /** The current game is one played after a round (not a wheel game). */
   private afterRound = false;
+  /** Who the Queen's stopped after this round, still to come (null: she hasn't looked yet). */
+  private stopped: string[] | null = null;
   /** The VIP's paused the session: the next round waits for them to resume. */
   private paused = false;
   /** The next round, held while paused (once the standings are done). */
@@ -961,7 +968,65 @@ export class Room {
     if (!this.afterRound && this.startAfterRound()) return;
     // Nothing can end it any more (what could has run out): back to a set number of rounds.
     if (this.afterRound && this.session.totalRounds === null && !this.endless(this.players.size)) this.session.totalRounds = Math.max(this.session.round, this.settings.rounds);
+    if (this.startGamble()) return;
     this.showStandings();
+  }
+
+  /** Once a round (and shopping after it) is done with, the Queen might stop someone, or several, one after another. */
+  private startGamble(): boolean {
+    if (this.stopped === null) {
+      const on = this.ticketsOn && this.ticketsEntry()?.choices[GAMBLES_SWITCH] !== 'off';
+      this.stopped = !on
+        ? []
+        : [...this.players.values()].filter((p) => (this.forcedGamble()?.name === undefined ? Math.random() < GAMBLE_CHANCE : nameKey(p.name) === this.forcedGamble()!.name)).map((p) => p.id);
+    }
+    for (let id = this.stopped.shift(); id !== undefined; id = this.stopped.shift()) {
+      const player = this.players.get(id);
+      if (!player?.connected || ledger.tickets(player.name) < LEAST_BET) continue;
+      this.playGamble(player);
+      return true;
+    }
+    this.stopped = null;
+    return false;
+  }
+
+  /** Debug: "Alex: derby", from the config. */
+  private forcedGamble() {
+    const [name, id] = config.gamble.split(':').map((s) => s.trim());
+    return name ? { name: nameKey(name), id: isGamble(id) ? id : null } : null;
+  }
+
+  private playGamble(player: Player) {
+    const dares = daresFor(player.name);
+    // Any but the last one anybody got.
+    const last = ledger.extra<GambleId>(LAST_GAMBLE);
+    const can = GAMBLE_IDS.filter((id) => id !== last && (id !== 'dare' || dares.length));
+    const forced = this.forcedGamble()?.id;
+    const id = forced && (forced !== 'dare' || dares.length) ? forced : can[Math.floor(Math.random() * can.length)];
+    ledger.setExtra(LAST_GAMBLE, id);
+    const dare: DareOffer | null = id === 'dare' ? dares[Math.floor(Math.random() * dares.length)] : null;
+    this.gameId = GAMBLE;
+    this.afterRound = true;
+    const game: Gamble = new Gamble(
+      {
+        room: this.code,
+        players: () => [...this.players.values()].map(publicPlayer),
+        sendHost: (view) => this.io.to(this.hostChannel).emit('game:host', view),
+        sendPlayer: (playerId, view) => {
+          const socketId = this.players.get(playerId)?.socketId;
+          if (socketId) this.io.to(socketId).emit('game:player', view);
+        },
+        finish: () => {
+          if (this.game === game) this.gameFinished();
+        },
+      },
+      player.id,
+      id,
+      dare,
+    );
+    this.game = game;
+    this.broadcastState();
+    game.start();
   }
 
   /** Starts the game played after rounds, if one is on and there's something to play for. */
@@ -1078,6 +1143,7 @@ export class Room {
     this.modifiers?.giveBack();
     this.modifiers = null;
     this.settled = null;
+    this.stopped = null;
     this.picking = null;
     this.session = null;
     this.paused = false;
@@ -1143,6 +1209,7 @@ export class RoomManager {
     private readonly joinUrl: string,
   ) {
     giveBackUnfinished();
+    giveBackBets();
   }
 
   get(code: string): Room | undefined {

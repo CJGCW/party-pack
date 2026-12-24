@@ -1,3 +1,4 @@
+import type { Board, GambleView } from '../../../shared/tickets/gambles';
 import type { ArenaHostView } from '../../../shared/arena';
 import type { BoardView, BoardsHostView } from '../../../shared/boards';
 import type { RoomState } from '../../../shared/protocol';
@@ -74,7 +75,7 @@ import { duckMusic, playMusic, setHurry, stopMusic, type Style } from './music';
 /** The tune each game has (its name makes it its own). Games not listed get 'bounce'; null is for ones that bring their own music, or want none. */
 const TUNES: Record<string, Style | null> = {
   'note-rush': null, 'power-beat': null, external: null,
-  'wordle-race': 'quiz', 'toss-up': 'quiz', trivia: 'quiz', 'trivia-quest': 'quiz', 'pick-em': 'quiz', 'pick-em-coop': 'quiz', 'rack-attack': 'quiz', 'clue-crew': 'sneaky', concentration: 'puzzle', blockbusters: 'quiz', twentyOne: 'lobby', 'longest-word': 'quiz', 'numbers-game': 'quiz', conundrum: 'quiz', 'missing-links': 'quiz', 'case-closed': 'sneaky', 'no-robots': 'chase',
+  'wordle-race': 'quiz', 'toss-up': 'quiz', trivia: 'quiz', 'trivia-quest': 'quiz', 'pick-em': 'quiz', 'pick-em-coop': 'quiz', 'rack-attack': 'quiz', 'clue-crew': 'sneaky', concentration: 'puzzle', blockbusters: 'quiz', twentyOne: 'lobby', 'longest-word': 'quiz', 'numbers-game': 'quiz', conundrum: 'quiz', 'missing-links': 'quiz', 'case-closed': 'sneaky', 'no-robots': 'chase', gamble: 'sneaky',
   'peg-drop': 'drift', 'maze-race': 'chase', 'star-splat': 'sport', 'cave-flyer': 'arcade', stacker: 'arcade', 'tile-tilt': 'sport', 'tempest-run': 'chase', 'helix-drop': 'arcade', 'sky-hop': 'bounce', 'snow-chase': 'chase', 'road-hop': 'bounce',
   poppit: 'puzzle', 'unblock-car': 'puzzle', blackout: 'sneaky', 'short-fuse': 'battle', detour: 'chase', minesweeper: 'sneaky', 'pipe-flow': 'puzzle', 'light-trails': 'arcade', 'bump-ring': 'sport', 'hex-heat': 'battle', 'fruit-rush': 'bounce', 'tub-toss': 'sport', 'wumble-rumble': 'bounce', 'crash-course': 'chase', 'wrong-turn': 'sneaky',
   'sky-joust': 'battle', 'keep-guard': 'battle', 'blast-grid': 'battle', 'tank-yard': 'battle', 'bubble-brawl': 'bounce', 'gem-rush': 'puzzle', 'brick-bash': 'arcade', 'castle-crush': 'battle', 'strike-zone': 'sport', 'curl-up': 'lobby', 'idol-tower': 'sneaky', 'ink-run': 'puzzle', 'gizmo-goal': 'puzzle',
@@ -517,6 +518,29 @@ const GAMES: Record<string, Hear> = {
     if (n.last && JSON.stringify(n.last) !== JSON.stringify(w.last)) sound(({ target: 'right', neutral: 'dud', trap: 'boom', stop: 'lock' } as const)[n.last.kind]);
     if (n.clue && !w.clue) sound('sparkle');
   }),
+  // The Queen's gambles: the more there is to lose, the higher it all sounds.
+  gamble: view<GambleView>((w, n) => {
+    if (n.phase === 'over' && w.phase !== 'over') {
+      if (n.paid === null || n.paid === n.bet) sound(n.paid === null ? 'dud' : 'coin');
+      else if (n.paid >= n.bet! * 3) {
+        sound('goldWin');
+        sound('till', { after: 900 });
+      } else if (n.paid > n.bet!) {
+        sound('fanfare');
+        sound('till', { after: 700 });
+      } else if (n.paid) sound('coin');
+      else {
+        sound('goldLose');
+        sound('robotLaugh', { after: 1_100 });
+      }
+      return;
+    }
+    if (n.phase === 'play' && w.phase === 'offer') return sound('stamp');
+    const [a, b] = [w.board, n.board];
+    if (!a || !b) return;
+    const k = 0.8 + Math.min(1, Math.log2(Math.max(1, (n.worth?.tickets ?? 0) / Math.max(1, n.bet ?? 1))) / 4) * 0.7;
+    gambled(a, b, k);
+  }),
   // (The light ticks for itself, on the TV: see NoRobotsScene.)
   'no-robots': view<RobotsHostView>((w, n) => {
     if (n.phase !== w.phase || n.landings !== w.landings) {
@@ -547,6 +571,41 @@ const GAMES: Record<string, Hear> = {
     if (n.phase === 'result' && w.phase !== 'result') sound(n.players.some((p) => p.result) ? 'right' : 'wrong');
   }),
 };
+
+/** Something happening in a gamble. `k` goes up with what's at stake. */
+function gambled(w: Board, n: Board, k: number) {
+  if (n.kind === 'money-cards' && w.kind === n.kind) {
+    if (n.at > w.at) {
+      sound('card');
+      sound(n.last!.by > 0 ? 'right' : n.last!.by < 0 ? 'wrong' : 'ding', { k: n.last!.by > 0 ? k : 1, after: 260 });
+    } else if (n.row[n.at] !== w.row[w.at]) sound('card');
+  } else if (n.kind === 'robot-scratch' && w.kind === n.kind) {
+    if (n.scratched.length === w.scratched.length) return;
+    sound('slide');
+    sound(n.times ? 'right' : 'buzzer', { k: n.times ? k : 1, after: 200 });
+  } else if (n.kind === 'derby' && w.kind === n.kind) {
+    if (n.picked !== w.picked) sound('shopBell');
+    if (n.offer !== null && w.offer === null) sound('till');
+    n.at.forEach((at, i) => at > w.at[i] && sound('hop', { k: 0.8 + at * 0.08, pan: at / 7 - 0.5 }));
+  } else if (n.kind === 'big-wheel' && w.kind === n.kind) {
+    if (n.spinning && !w.spinning) sound('whoosh');
+    else if (!n.spinning && w.spinning) sound('lock');
+  } else if (n.kind === 'curtains' && w.kind === n.kind) {
+    if (n.picked !== w.picked || n.chosen !== w.chosen) sound('lock');
+    if (n.opened !== w.opened) sound('whoosh');
+  } else if (n.kind === 'cases' && w.kind === n.kind) {
+    if (n.mine !== w.mine) sound('lock');
+    const opened = n.open.findIndex((x, i) => x !== null && w.open[i] === null);
+    if (opened >= 0) {
+      sound('clack');
+      sound(n.open[opened]! >= 1.5 ? 'wrong' : n.open[opened]! <= 0.5 ? 'point' : 'ding', { after: 180 });
+    }
+    if (n.offer !== null && w.offer === null) sound('till');
+  } else if (n.kind === 'cards-21' && w.kind === n.kind) {
+    if (n.mine.length > w.mine.length || n.queen.join() !== w.queen.join()) sound('card');
+    if (n.total > 21 && w.total <= 21) sound('buzzer', { after: 250 });
+  } else if (n.kind === 'dare' && w.kind === n.kind && n.picked !== w.picked) sound('stamp');
+}
 
 /** The ball-and-drawing puzzles: something settling, or the ball let go, and getting there. */
 function heard(w: PuzzleState, n: PuzzleState, say: (name: Effect, play?: Play) => void) {
@@ -649,7 +708,8 @@ export function hearView(gameId: string, now: unknown) {
   // Between rounds there's a fresh board, which isn't something happening.
   const round = (o: AnyView) => o.puzzleNumber ?? 0;
   if (round(was) === round(v)) {
-    const own = (v.asGame ? AS_GAMES[v.asGame] : GAMES[gameId]) ?? null;
+    // (A dare is the real game, sounds and all.)
+    const own = (v.asGame ? (AS_GAMES[v.asGame] ?? (gameId === 'gamble' ? GAMES[v.asGame] : null)) : GAMES[gameId]) ?? null;
     try {
       own?.(was, v);
       everyGame(was, v, !!own);

@@ -28,9 +28,15 @@ export interface Config {
    * server/games/blockbusters is a topic, chosen under its slice on the wheel.
    */
   blockbustersThemes: boolean;
+  /**
+   * For trying out the Queen's gambles: who she stops after every game, and what with, as
+   * "Alex: derby" (the gambles are in shared/tickets/gambles.ts; "Alex" alone gets any of them).
+   * Tickets and Gambles still have to be on. Empty for how it's meant to be.
+   */
+  gamble: string;
 }
 
-const DEFAULTS: Config = { debugMode: false, woochaDebug: false, woochaware: true, blockbustersThemes: false };
+const DEFAULTS: Config = { debugMode: false, woochaDebug: false, woochaware: true, blockbustersThemes: false, gamble: '' };
 const CONFIG_FILE = resolve(import.meta.dirname, '..', 'party-pack.config.json');
 
 /**
@@ -38,7 +44,7 @@ const CONFIG_FILE = resolve(import.meta.dirname, '..', 'party-pack.config.json')
  * them (PARTY_PACK_DEBUG=1 turns on debug mode, as `npm run dev:debug` does, and
  * PARTY_PACK_WOOCHA_DEBUG=1 turns on WoochaWare debug, as `npm run dev:woocha` does;
  * PARTY_PACK_WOOCHAWARE=0 turns WoochaWare and HTTPS off, and PARTY_PACK_BLOCKBUSTERS_THEMES=1
- * turns Blockbusters themes on).
+ * turns Blockbusters themes on; PARTY_PACK_GAMBLE="Alex: derby" is `gamble`).
  */
 function loadConfig(): Config {
   let fromFile: Partial<Config> = {};
@@ -59,6 +65,7 @@ function loadConfig(): Config {
   if (woochawareEnv !== undefined) config.woochaware = /^(1|true|yes|on)$/i.test(woochawareEnv);
   const themesEnv = process.env.PARTY_PACK_BLOCKBUSTERS_THEMES;
   if (themesEnv !== undefined) config.blockbustersThemes = /^(1|true|yes|on)$/i.test(themesEnv);
+  config.gamble = String(process.env.PARTY_PACK_GAMBLE ?? config.gamble ?? '');
   // With WoochaWare off there's nothing to debug, so its debug mode can't take over the lobby.
   if (!config.woochaware) config.woochaDebug = false;
   return config;
