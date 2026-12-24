@@ -142,6 +142,12 @@ so the round counts in the standings like any other; losing or a draw scores not
 and losers, as the VIP said them, play any game that's played after rounds, and a loser picks the next wheel. The list is saved when the VIP taps away from the box, and with other games listed the
 app's own games can all be turned off. (`shared/games/external.ts`, `server/games/external.ts`.)
 
+**Tickets: modifiers.** When games are paying tickets, players can hold modifiers (one of each, kept until
+they're used) and play them on a game. Once the wheel stops, anyone holding one gets 10 seconds to play it:
+Double stakes, Winner takes all, Call it, Veto or Bounty Hunting. Pick the next game is played before the
+wheel. Names, prices and wording are in `shared/tickets/modifiers.json`, and what they do to a game's
+tickets in `shared/tickets/modifiers.ts`. `results.jsonl` keeps what everyone earned before any of it.
+
 **What's kept between nights.** `saves/` (not committed) holds `tickets.json`, everyone's ticket
 balance and what they've won, by player name, and `results.jsonl`, a line for each player and puzzle
 (result, share, tickets, time) for tuning `shared/tickets/pots.json`. The VIP can reset balances and wins

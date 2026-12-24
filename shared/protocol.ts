@@ -1,6 +1,7 @@
 // Messages shared between the server, the host screen and the phone controllers.
 
 import type { MicrogameInfo } from './games/woochaware';
+import type { ModifierId, PickingState, WindowState } from './tickets/modifiers';
 
 export const MAX_PLAYERS = 8;
 export const MAX_NAME_LENGTH = 12;
@@ -30,6 +31,8 @@ export interface GameInfo {
    * there must be a mode for every combination). "Both"/"Any" picks one at random each time.
    */
   choices?: GameChoice[];
+  /** Everyone's on the same side: nobody wins against anybody. */
+  oneTeam?: boolean;
   /**
    * Not on the wheel: when it's on in the lobby, it's played after every wheel game, with that
    * round's winners and losers (see GameOptions.roundResult).
@@ -102,7 +105,7 @@ export interface PlayerInfo {
   isVip: boolean;
 }
 
-export type RoomPhase = 'lobby' | 'choosing' | 'spinning' | 'game' | 'standings' | 'results';
+export type RoomPhase = 'lobby' | 'picking' | 'choosing' | 'spinning' | 'game' | 'standings' | 'results';
 
 export const MIN_ROUNDS = 1;
 export const MAX_ROUNDS = 10;
@@ -184,6 +187,8 @@ export interface WheelChoiceState {
 }
 
 export interface SpinState {
+  /** Which spin this is (a round can have more than one). */
+  id: number;
   /** The slices on the wheel, in order. */
   entries: WheelEntry[];
   /** Index into `entries` the wheel will stop on. */
@@ -198,6 +203,12 @@ export interface SpinState {
   call: CallState | null;
   /** Which wheel this is, when there are two. */
   wheel: WheelKind | null;
+  /** Players can play modifiers on this game, until `msLeft` (see shared/tickets/modifiers.ts). */
+  window: WindowState | null;
+  /** There's no wheel this time: this player picked the game. */
+  pickedBy: string | null;
+  /** This is another spin because this player vetoed that game. */
+  vetoed: { by: string; game: string } | null;
 }
 
 export interface StandingsState {
@@ -227,6 +238,8 @@ export interface RoomState {
   /** `totalRounds` is null for a session with no set length (MiniGameDefinition.endlessSession). */
   /** `paused`: the VIP's paused it, so the next round won't start till they resume; `holding`: it's waiting for that now. */
   session: { round: number; totalRounds: number | null; paused: boolean; holding: boolean } | null;
+  /** Present during the 'picking' phase: someone can pick the next game instead of spinning. */
+  picking: PickingState | null;
   /** Present during the 'choosing' phase. */
   wheelChoice: WheelChoiceState | null;
   /** Present during the 'spinning' phase. */
@@ -280,6 +293,10 @@ export interface ClientToServerEvents {
   'game:giveUp': () => void;
   /** After the wheel stops: call the after-round game with one of its options, or (null) say no (see GameInfo.calls). */
   'room:call': (req: { option: string | null }, ack: Ack) => void;
+  /** Play a modifier on the game that's come up, or (null) save them; with `pick`, who'll lose (Bounty Hunting). */
+  'room:modifier': (req: { id: ModifierId | null; pick?: string }, ack: Ack) => void;
+  /** Before the wheel: use "Pick the next game" (or not now), then `game`, the one to play. */
+  'room:pickNext': (req: { use: boolean } | { game: string }, ack: Ack) => void;
   /** Pick which wheel to spin (see WheelChoiceState). */
   'room:chooseWheel': (req: { wheel: WheelKind }, ack: Ack) => void;
 }

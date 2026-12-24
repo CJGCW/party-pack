@@ -375,7 +375,7 @@ function showSceneFor(state: RoomState) {
   const key =
     state.phase === 'game' && state.gameId
       ? sceneForView(net.gameView, state.gameId)
-      : state.phase === 'spinning' || state.phase === 'choosing'
+      : state.phase === 'spinning' || state.phase === 'choosing' || state.phase === 'picking'
         ? SpinnerScene.KEY
         : state.phase === 'standings'
           ? StandingsScene.KEY

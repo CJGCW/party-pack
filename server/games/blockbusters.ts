@@ -94,7 +94,7 @@ class Blockbusters implements MiniGame {
   private cols = 4;
   private rows = 4;
   private hexes: BlockbustersHex[] = [];
-  private teams = new Map<string, Team>();
+  private sides = new Map<string, Team>();
   private control: Team = 'red';
   private current: number | null = null;
   private question: Question | null = null;
@@ -135,7 +135,7 @@ class Blockbusters implements MiniGame {
   start() {
     // Teams: alternate down a shuffled list, so with an odd number Red is the smaller team.
     const players = shuffle(this.ctx.players().filter((p) => p.connected));
-    players.forEach((p, i) => this.teams.set(p.id, i % 2 === 0 ? 'white' : 'red'));
+    players.forEach((p, i) => this.sides.set(p.id, i % 2 === 0 ? 'white' : 'red'));
     const size = boardSize(players.length);
     this.cols = size.cols;
     this.rows = size.rows;
@@ -246,7 +246,7 @@ class Blockbusters implements MiniGame {
 
   onInput(playerId: string, raw: unknown) {
     const input = raw as BlockbustersInput;
-    const team = this.teams.get(playerId);
+    const team = this.sides.get(playerId);
     if (!input || !team) return;
     if (this.gold) return this.goldInput(playerId, input);
 
@@ -274,9 +274,9 @@ class Blockbusters implements MiniGame {
   giveUp(playerId: string) {
     if (!this.canGiveUp(playerId)) return;
     if (this.phase === 'answer') return this.answer(null);
-    const team = this.teams.get(playerId)!;
+    const team = this.sides.get(playerId)!;
     this.passed.add(playerId);
-    const teammates = this.ctx.players().filter((p) => p.connected && this.teams.get(p.id) === team);
+    const teammates = this.ctx.players().filter((p) => p.connected && this.sides.get(p.id) === team);
     if (teammates.every((p) => this.passed.has(p.id))) {
       this.lockedOut.add(team);
       if (this.lockedOut.has(other(team)) || !this.hasPlayers(other(team))) return this.noAnswer();
@@ -285,14 +285,14 @@ class Blockbusters implements MiniGame {
   }
 
   private canGiveUp(playerId: string) {
-    const team = this.teams.get(playerId);
+    const team = this.sides.get(playerId);
     if (!team) return false;
     if (this.phase === 'answer') return this.buzzer === playerId;
     return this.phase === 'question' && !this.lockedOut.has(team) && !this.passed.has(playerId);
   }
 
   private answer(text: string | null) {
-    const team = this.teams.get(this.buzzer!)!;
+    const team = this.sides.get(this.buzzer!)!;
     this.guess = text;
     this.correct = !!text && isRightAnswer(text, this.question!.correct[0]);
     if (this.correct) {
@@ -324,7 +324,11 @@ class Blockbusters implements MiniGame {
   }
 
   private hasPlayers(team: Team) {
-    return this.ctx.players().some((p) => p.connected && this.teams.get(p.id) === team);
+    return this.ctx.players().some((p) => p.connected && this.sides.get(p.id) === team);
+  }
+
+  teams() {
+    return (['red', 'white'] as const).map((team) => ({ members: [...this.sides].filter(([, t]) => t === team).map(([id]) => id), score: this.wins[team] }));
   }
 
   private boardFull() {
@@ -341,12 +345,12 @@ class Blockbusters implements MiniGame {
     this.path = path;
     if (winner) {
       this.wins[winner]++;
-      for (const [id, team] of this.teams) if (team === winner) this.award(id, WIN_POINTS);
+      for (const [id, team] of this.sides) if (team === winner) this.award(id, WIN_POINTS);
       // The losers start the next board.
       this.control = other(winner);
     }
     // Tickets are for games won, the same for the whole team.
-    this.ctx.puzzleOver?.([...this.teams].map(([id, team]) => ({ id, share: 0, tickets: team === winner ? WIN_TICKETS : 0, did: { amount: team === winner ? 1 : 0, of: 'games won' } })));
+    this.ctx.puzzleOver?.([...this.sides].map(([id, team]) => ({ id, share: 0, tickets: team === winner ? WIN_TICKETS : 0, did: { amount: team === winner ? 1 : 0, of: 'games won' } })));
     const won = !!winner && this.wins[winner] >= WINS_NEEDED;
     this.setPhase('boardEnd', BOARD_END_MS, () => {
       if (!won) this.startBoard(this.board + 1);
@@ -370,7 +374,7 @@ class Blockbusters implements MiniGame {
   /** The most right answers this match, the first to get that many, of whoever's still here. */
   private goldPlayer(team: Team) {
     const rank = (id: string) => this.rights.get(id) ?? { count: 0, at: Infinity };
-    const members = this.ctx.players().filter((p) => this.teams.get(p.id) === team);
+    const members = this.ctx.players().filter((p) => this.sides.get(p.id) === team);
     const here = members.filter((p) => p.connected);
     return (here.length ? here : members).sort((a, b) => rank(b.id).count - rank(a.id).count || (rank(a.id).at < rank(b.id).at ? -1 : 1))[0].id;
   }
@@ -424,7 +428,7 @@ class Blockbusters implements MiniGame {
     const { team } = this.gold!;
     this.gold!.result = result;
     this.ctx.puzzleOver?.(
-      [...this.teams]
+      [...this.sides]
         .filter(([, t]) => t === team)
         .map(([id]) => ({ id, share: 0, did: { amount: 0, of: 'games won' }, ...(result === 'won' ? { tickets: MATCH_TICKETS } : { forfeit: true }) })),
     );
@@ -468,7 +472,7 @@ class Blockbusters implements MiniGame {
       reading: this.phase === 'question' && this.reading,
       charMs: CHAR_MS,
       guess: this.phase === 'result' ? this.guess : null,
-      buzzer: buzzer ? { id: buzzer.id, name: buzzer.name, team: this.teams.get(buzzer.id)! } : null,
+      buzzer: buzzer ? { id: buzzer.id, name: buzzer.name, team: this.sides.get(buzzer.id)! } : null,
       lockedOut: [...this.lockedOut],
       correct: this.phase === 'result' ? this.correct : null,
       answer: this.phase === 'result' && this.question ? shownAnswer(this.question.correct[0]) : null,
@@ -488,7 +492,7 @@ class Blockbusters implements MiniGame {
         id: p.id,
         name: p.name,
         color: p.color,
-        team: this.teams.get(p.id) ?? null,
+        team: this.sides.get(p.id) ?? null,
         score: p.score,
         gamePoints: this.gamePoints.get(p.id) ?? 0,
       })),
@@ -501,11 +505,11 @@ class Blockbusters implements MiniGame {
     if (!player) return;
     const view: BlockbustersPlayerView = {
       ...this.base(),
-      myTeam: this.teams.get(playerId) ?? null,
+      myTeam: this.sides.get(playerId) ?? null,
       myGold: this.gold?.playerId === playerId,
       isBuzzer: this.buzzer === playerId,
       canGiveUp: this.canGiveUp(playerId),
-      gaveUp: this.phase === 'question' && this.passed.has(playerId) && !this.lockedOut.has(this.teams.get(playerId)!),
+      gaveUp: this.phase === 'question' && this.passed.has(playerId) && !this.lockedOut.has(this.sides.get(playerId)!),
       gamePoints: this.gamePoints.get(playerId) ?? 0,
       score: player.score,
     };

@@ -24,7 +24,8 @@ import {
 import { EXTERNAL, externalEntry, parseExternalGames } from '../shared/games/external';
 import { PICK_EM, PICK_EM_COOP } from '../shared/games/pickEm';
 import { TRIVIA, TRIVIA_QUEST } from '../shared/games/trivia';
-import { Payout, type PuzzleResult } from '../shared/tickets/tickets';
+import { MODIFIERS_SWITCH, WINDOW_MS, settle, type OwedBounty } from '../shared/tickets/modifiers';
+import { Payout, type Earned, type PuzzleResult } from '../shared/tickets/tickets';
 import { STANDINGS_MS } from '../shared/timing';
 import { PLAYABLE, WOOCHAWARE, findMicrogame } from '../shared/games/woochaware';
 import { config, configuredExternalGames } from './config';
@@ -34,6 +35,7 @@ import type { GameOptions, MiniGame, RoundResult } from './games/MiniGame';
 import type { WheelKind } from '../shared/protocol';
 import { saveResults } from './saves';
 import { ledger } from './tickets/ledger';
+import { RoundModifiers, giveBackUnfinished } from './tickets/modifiers';
 
 export interface SocketData {
   roomCode?: string;
@@ -64,6 +66,10 @@ const WHEEL_CHOICE_MS = 15_000;
 const CALL_MS = 10_000;
 /** Once everyone who can call has decided, a moment to see it before the game starts. */
 const CALL_SETTLE_MS = 1_500;
+/** The same once everyone's decided about modifiers, or a bit longer with something to read. */
+const PLAYED_SETTLE_MS = 4_000;
+/** How long whoever's picking the next game has to choose it. */
+const PICK_GAME_MS = 30_000;
 /** Final results screen at the end of a session. */
 const RESULTS_MS = 15_000;
 
@@ -148,6 +154,31 @@ interface Session {
   losers: string[];
 }
 
+/** The game a slice came to: the topic, the format and the like are decided as the wheel spins. */
+interface Launch {
+  gameId: string;
+  modeId: string;
+  mixLists: boolean;
+}
+
+interface Spin {
+  id: number;
+  entries: WheelEntry[];
+  targetIndex: number;
+  stopsAt: number;
+  endsAt: number;
+  call: CallState | null;
+  wheel: WheelKind | null;
+  launch: Launch;
+  /** Modifiers can be played on it. */
+  window: boolean;
+  pickedBy: string | null;
+  vetoed: { by: string; game: string } | null;
+}
+
+/** Whether two slices are the same game (in different modes, perhaps). */
+const sameGame = (a: WheelEntry, b: WheelEntry) => a.id === b.id || (a.gameId === b.gameId && a.gameId !== EXTERNAL.id);
+
 /**
  * Who picks the wheel: a loser of the last round who's still here (at random, if they tied),
  * otherwise the VIP. `vip` is null if there isn't one, and then anyone will do.
@@ -178,7 +209,14 @@ export class Room {
     externalGames: configuredExternalGames(),
   };
   private session: Session | null = null;
-  private spin: { entries: WheelEntry[]; targetIndex: number; stopsAt: number; endsAt: number; call: CallState | null; wheel: WheelKind | null } | null = null;
+  private spin: Spin | null = null;
+  private spins = 0;
+  /** Before the wheel: whoever holds "Pick the next game" can use it. */
+  private picking: { holders: string[]; decided: string[]; chooserId: string | null; endsAt: number } | null = null;
+  /** What's been played on this round's game (null when they're off, or it isn't for tickets). */
+  private modifiers: RoundModifiers | null = null;
+  /** What the round's game paid everyone in the end, and who has something to do for losing it. */
+  private settled: { earned: Earned[]; owed: OwedBounty[] } | null = null;
   private wheelChoice: { chooserId: string; isLoser: boolean; endsAt: number } | null = null;
   /** A callable after-round game (GameInfo.calls): calls each player has left this session. */
   private callsLeft = new Map<string, number>();
@@ -224,6 +262,7 @@ export class Room {
 
   private get phase(): RoomState['phase'] {
     if (this.game) return 'game';
+    if (this.picking) return 'picking';
     if (this.wheelChoice) return 'choosing';
     if (this.spin) return 'spinning';
     if (this.standings) return 'standings';
@@ -252,6 +291,7 @@ export class Room {
       session: this.session ? { round: this.session.round, totalRounds: this.session.totalRounds, paused: this.paused, holding: !!this.held } : null,
       spin: this.spin
         ? {
+            id: this.spin.id,
             entries: this.spin.entries,
             targetIndex: this.spin.targetIndex,
             spinMs: SPIN_MS,
@@ -259,6 +299,18 @@ export class Room {
             msLeft: Math.max(0, this.spin.endsAt - Date.now()),
             call: this.spin.call,
             wheel: this.spin.wheel,
+            window: this.spin.window ? this.modifiers!.view() : null,
+            pickedBy: this.spin.pickedBy,
+            vetoed: this.spin.vetoed,
+          }
+        : null,
+      picking: this.picking
+        ? {
+            holders: this.picking.holders,
+            decided: this.picking.decided,
+            chooserId: this.picking.chooserId,
+            games: this.allGames().map(({ id, label }) => ({ id, label })),
+            msLeft: Math.max(0, this.picking.endsAt - Date.now()),
           }
         : null,
       wheelChoice: this.wheelChoice
@@ -341,6 +393,7 @@ export class Room {
       if (!this.busy) this.players.delete(player.id);
       this.assignVip();
       this.broadcastState();
+      this.someoneLeft();
     }
     if (!this.hostSocketId && ![...this.players.values()].some((p) => p.connected)) {
       this.scheduleCleanup();
@@ -502,10 +555,169 @@ export class Room {
     return null;
   }
 
-  /** The next round: its wheel spins straight away, unless there are two to choose between. */
+  // ---- Modifiers: played on a game before it starts (see shared/tickets/modifiers.ts) ----
+
+  /** Whether they're on, in a session that's for tickets. */
+  private get modifiersOn() {
+    return this.ticketsOn && this.ticketsEntry()?.choices[MODIFIERS_SWITCH] !== 'off';
+  }
+
+  private ticketsEntry() {
+    const entry = WHEEL_ENTRIES.find((e) => e.afterRounds && this.settings.enabled.includes(e.id));
+    return entry && { def: findGame(entry.gameId)!, choices: this.settings.choices[entry.id] };
+  }
+
+  private allGames() {
+    return this.session ? [...this.session.pool, ...this.session.otherPool] : [];
+  }
+
+  private newRound() {
+    this.settled = null;
+    this.modifiers = this.modifiersOn
+      ? new RoundModifiers(
+          this.code,
+          () => [...this.players.values()].filter((p) => p.connected),
+          (id) => this.players.get(id)?.name ?? '?',
+        )
+      : null;
+  }
+
+  /** The next round. If someone here can pick the game, they get the chance to first. */
   private nextRound() {
     const session = this.session!;
     session.round++;
+    this.newRound();
+    const holders = session.round > 1 ? (this.modifiers?.pickers() ?? []) : [];
+    if (!holders.length) return this.wheelRound();
+    this.picking = { holders, decided: [], chooserId: null, endsAt: Date.now() + WINDOW_MS };
+    this.setPhaseTimer(WINDOW_MS, () => this.nobodyPicked());
+    this.broadcastState();
+  }
+
+  private nobodyPicked() {
+    this.picking = null;
+    // (Someone said they would, and didn't: they keep it.)
+    this.modifiers!.giveBack();
+    this.wheelRound();
+  }
+
+  /** Someone uses "Pick the next game", or doesn't, or says which. */
+  pickNext(socket: ClientSocket, req: { use: boolean } | { game: string }): string | null {
+    const id = socket.data.playerId;
+    const picking = this.picking;
+    if (!picking || !id || !req) return 'There is nothing to pick right now.';
+    if ('game' in req) {
+      if (picking.chooserId !== id) return "It isn't your pick.";
+      const entry = this.allGames().find((e) => e.id === req.game);
+      if (!entry) return 'Unknown game.';
+      this.picking = null;
+      this.showGame([entry], 0, null, { pickedBy: id });
+      return null;
+    }
+    if (picking.chooserId || !picking.holders.includes(id) || picking.decided.includes(id)) return "You can't pick this one.";
+    if (req.use) {
+      this.modifiers!.playNext(id);
+      picking.chooserId = id;
+      picking.endsAt = Date.now() + PICK_GAME_MS;
+      this.setPhaseTimer(PICK_GAME_MS, () => this.nobodyPicked());
+      this.broadcastState();
+      return null;
+    }
+    picking.decided.push(id);
+    if (!this.pickingOver()) this.broadcastState();
+    return null;
+  }
+
+  /** Nobody's left who might pick the next game: on to the wheel. */
+  private pickingOver() {
+    const { holders, decided, chooserId } = this.picking!;
+    const here = (id: string) => !!this.players.get(id)?.connected;
+    if (chooserId ? here(chooserId) : holders.some((id) => here(id) && !decided.includes(id))) return false;
+    this.nobodyPicked();
+    return true;
+  }
+
+  /** Someone plays a modifier on the game that's come up, saves theirs, or says who'll lose. */
+  modifier(socket: ClientSocket, what: unknown, pick?: unknown): string | null {
+    const id = socket.data.playerId;
+    const spin = this.spin;
+    if (!spin?.window || !id) return 'There is nothing to play right now.';
+    if (Date.now() < spin.stopsAt) return 'Wait for the wheel to stop.';
+    const error = typeof pick === 'string' ? this.modifiers!.pick(id, pick) : this.modifiers!.play(id, what);
+    if (error) return error;
+    const by = this.modifiers!.veto();
+    if (by) this.spinAgain(spin, by);
+    else {
+      this.windowOver();
+      this.broadcastState();
+    }
+    return null;
+  }
+
+  /** Once nobody's still deciding about modifiers, the game starts soon. */
+  private windowOver() {
+    const spin = this.spin!;
+    if (this.modifiers!.waiting().length) return;
+    const ms = this.modifiers!.played.some((p) => p.bounties) ? PLAYED_SETTLE_MS : CALL_SETTLE_MS;
+    if (spin.endsAt - Date.now() <= ms) return;
+    spin.endsAt = Math.max(Date.now(), spin.stopsAt) + ms;
+    this.setPhaseTimer(spin.endsAt - Date.now(), () => this.startSpunGame());
+  }
+
+  private someoneLeft() {
+    if (this.picking) this.pickingOver();
+    else if (this.spin?.window) {
+      const { endsAt } = this.spin;
+      this.windowOver();
+      if (this.spin.endsAt !== endsAt) this.broadcastState();
+    }
+  }
+
+  /** The games there'd be to spin instead of this one: on its own wheel, or if there are none, the other. */
+  private insteadOf(entry: WheelEntry): { pool: WheelEntry[]; wheel: WheelKind | null } | null {
+    const { pool, otherPool } = this.session!;
+    const both = pool.length && otherPool.length;
+    const wheels = [
+      { pool: pool, wheel: both ? ('app' as const) : null },
+      { pool: otherPool, wheel: both ? ('other' as const) : null },
+    ];
+    if (entry.gameId === EXTERNAL.id) wheels.reverse();
+    return wheels.map((w) => ({ ...w, pool: w.pool.filter((e) => !sameGame(e, entry)) })).find((w) => w.pool.length) ?? null;
+  }
+
+  private spinAgain(spin: Spin, by: string) {
+    const entry = spin.entries[spin.targetIndex];
+    const { pool, wheel } = this.insteadOf(entry)!;
+    this.spinWheel(pool, wheel, { by, game: entry.label });
+  }
+
+  /**
+   * What the round's game paid, once whatever was played on it has been worked out. (The results
+   * file has what they earned themselves, whatever happens to it here.)
+   */
+  private settleRound() {
+    const paid = this.payout?.sums.totals() ?? [];
+    const mods = this.modifiers;
+    if (!mods?.played.length) return (this.settled = { earned: paid, owed: [] });
+    const teams = this.game?.teams?.();
+    let result = this.roundResult();
+    if (teams) {
+      // The whole team wins or loses, whoever scored the most.
+      const here = (id: string) => !!this.players.get(id)?.connected;
+      const scores = teams.map((t) => t.score);
+      const of = (score: number) => teams.filter((t) => t.score === score).flatMap((t) => t.members).filter(here);
+      const [best, worst] = [Math.max(...scores), Math.min(...scores)];
+      result = { winners: of(best), losers: worst < best ? of(worst) : [] };
+    }
+    const { earned, back, owed } = settle(paid, mods.played, { ...result, teams: teams?.map((t) => t.members) }, (id) => this.players.get(id)?.name ?? '?');
+    mods.giveBack(back);
+    mods.finish();
+    this.settled = { earned, owed };
+  }
+
+  /** The round's wheel: it spins straight away, unless there are two to choose between. */
+  private wheelRound() {
+    const session = this.session!;
     if (!session.pool.length || !session.otherPool.length) return this.spinWheel(session.pool.length ? session.pool : session.otherPool, null);
     const connected = [...this.players.values()].filter((p) => p.connected);
     const chooser = pickChooser(session.losers, connected.map((p) => p.id), connected.find((p) => p.isVip)?.id ?? null);
@@ -531,16 +743,38 @@ export class Room {
   }
 
   /** Spins a wheel, then starts whichever game it lands on. */
-  private spinWheel(pool: WheelEntry[], wheel: WheelKind | null) {
+  private spinWheel(pool: WheelEntry[], wheel: WheelKind | null, vetoed: Spin['vetoed'] = null) {
     // A fresh handful of the chosen games for each spin, so a long list doesn't crowd the wheel.
     const entries = sample(pool, WHEEL_SLICES);
-    const targetIndex = Math.floor(Math.random() * entries.length);
+    this.showGame(entries, Math.floor(Math.random() * entries.length), wheel, { vetoed });
+  }
+
+  /** The wheel spins to a game (or someone picked it), then there's a moment to see it, or to play something on it. */
+  private showGame(entries: WheelEntry[], targetIndex: number, wheel: WheelKind | null, how: { pickedBy?: string; vetoed?: Spin['vetoed'] }) {
+    const entry = entries[targetIndex];
+    const launch = this.launchFor(entry);
+    const info = findGame(launch.gameId)!.info;
+    const bounty = this.ticketsEntry()?.def.drawBounty;
+    const window =
+      this.modifiers?.open({
+        name: entry.group ? info.name : entry.label,
+        versus: !info.oneTeam,
+        another: !!this.insteadOf(entry),
+        drawBounty: (avoid) => bounty?.(avoid) ?? null,
+      }) ?? false;
     const call = this.callState();
+    const spinMs = how.pickedBy ? 0 : SPIN_MS;
+    const showMs = window ? WINDOW_MS : call ? CALL_MS : SPIN_RESULT_MS;
     const now = Date.now();
-    const showMs = call ? CALL_MS : SPIN_RESULT_MS;
-    this.spin = { entries, targetIndex, stopsAt: now + SPIN_MS, endsAt: now + SPIN_MS + showMs, call, wheel };
-    this.setPhaseTimer(SPIN_MS + showMs, () => this.startSpunGame());
+    this.spin = { id: ++this.spins, entries, targetIndex, stopsAt: now + spinMs, endsAt: now + spinMs + showMs, call, wheel, launch, window, pickedBy: how.pickedBy ?? null, vetoed: how.vetoed ?? null };
+    this.setPhaseTimer(spinMs + showMs, () => this.startSpunGame());
     this.broadcastState();
+  }
+
+  /** What a slice will be played as. */
+  private launchFor(entry: WheelEntry): Launch {
+    if (entry.group) return this.pickFromGroup(entry.id, entry.group);
+    return { gameId: entry.gameId, modeId: entry.choices ? this.pickFromChoices(entry.id, entry.choices) : entry.modeId, mixLists: false };
   }
 
   /** The wheel's done (and any calling): start the game it landed on. */
@@ -549,10 +783,9 @@ export class Room {
     const entry = spin.entries[spin.targetIndex];
     // What was called carries over to after the round.
     this.roundCalls = this.callsAutomatic ? (this.callable()?.options.map((o) => o.id) ?? []) : (spin.call?.called.map((c) => c.option) ?? []);
+    const { gameId, modeId, mixLists } = spin.launch;
+    this.modifiers?.close();
     this.spin = null;
-    const { gameId, modeId, mixLists } = entry.group
-      ? this.pickFromGroup(entry.id, entry.group)
-      : { ...entry, modeId: entry.choices ? this.pickFromChoices(entry.id, entry.choices) : entry.modeId, mixLists: false };
     const error = this.launchGame(gameId, modeId, undefined, mixLists, undefined, gameId === EXTERNAL.id ? entry.label : undefined);
     // E.g. players left during the spin so the game no longer fits: end the session.
     if (error) this.returnToLobby();
@@ -604,7 +837,7 @@ export class Room {
     modeId?: string,
     microgameId?: string,
     mixLists = false,
-    afterRound?: Pick<GameOptions, 'choices' | 'roundResult' | 'calls' | 'finished'>,
+    afterRound?: Pick<GameOptions, 'choices' | 'roundResult' | 'calls' | 'finished' | 'owed'>,
     externalGame?: string,
   ): string | null {
     const def = findGame(gameId);
@@ -702,6 +935,7 @@ export class Room {
   }
 
   private gameFinished() {
+    if (this.session && !this.afterRound) this.settleRound();
     this.game?.dispose();
     this.game = null;
     this.gameId = null;
@@ -727,7 +961,8 @@ export class Room {
       puzzles: this.settings.puzzlesPerRound,
       choices: this.settings.choices[entry.id],
       roundResult: this.roundResult(),
-      finished: { name: this.payout?.game ?? '', earned: this.payout?.sums.totals() ?? [] },
+      finished: { name: this.payout?.game ?? '', earned: this.settled?.earned ?? [] },
+      owed: this.settled?.owed ?? [],
       ...(def.info.calls ? { calls: this.roundCalls } : {}),
     };
     if (def.skipAfterRound?.(options)) return false;
@@ -825,6 +1060,11 @@ export class Room {
     this.game = null;
     this.gameId = null;
     this.setFlaggable(null);
+    // Whatever was being played on a game that's been abandoned goes back.
+    this.modifiers?.giveBack();
+    this.modifiers = null;
+    this.settled = null;
+    this.picking = null;
     this.session = null;
     this.paused = false;
     this.held = null;
@@ -871,6 +1111,7 @@ export class Room {
   close(reason: string) {
     this.cancelCleanup();
     this.clearPhaseTimer();
+    this.modifiers?.giveBack();
     this.game?.dispose();
     this.io.to(this.hostChannel).to(this.playerChannel).emit('room:closed', reason);
   }
@@ -886,7 +1127,9 @@ export class RoomManager {
   constructor(
     private readonly io: IO,
     private readonly joinUrl: string,
-  ) {}
+  ) {
+    giveBackUnfinished();
+  }
 
   get(code: string): Room | undefined {
     return this.rooms.get(code.trim().toUpperCase());

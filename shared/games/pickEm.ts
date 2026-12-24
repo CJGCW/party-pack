@@ -121,6 +121,7 @@ export type PickInput =
 /** Co-op Pick 'Em: the whole party works each list together against one shared clock. */
 export const PICK_EM_COOP: GameInfo = {
   id: 'pick-em-coop',
+  oneTeam: true,
   name: "Team Pick 'Em",
   description: 'Co-op. Everyone works the same list together against one clock; every wrong answer costs the team time.',
   minPlayers: 1,

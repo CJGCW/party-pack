@@ -59,6 +59,7 @@ import { PICK_EM, PICK_EM_COOP } from '../../shared/games/pickEm';
 import { RACK_ATTACK } from '../../shared/games/rackAttack';
 import { TOSS_UP } from '../../shared/games/tossUp';
 import { TRIVIA, TRIVIA_QUEST } from '../../shared/games/trivia';
+import type { ModifierId } from '../../shared/tickets/modifiers';
 import { WOOCHAWARE } from '../../shared/games/woochaware';
 import { WORDLE_RACE } from '../../shared/games/wordleRace';
 import { SNATCH } from '../../shared/games/snatch';
@@ -84,6 +85,7 @@ import { WALKER_RESCUE } from '../../shared/games/walkerRescue';
 import { CASTLE_SIEGE } from '../../shared/games/castleSiege';
 import { PHONE_ADDONS, PHONE_EXTRAS } from './addons';
 import { savedReset } from './savedReset';
+import { pickingScreen, windowScreen } from './modifiers';
 import { h } from './dom';
 import { createGiveUpBar } from './giveUp';
 import { needsMotionPermission, requestMotionPermission } from './motion';
@@ -474,7 +476,8 @@ function render() {
   controller?.instance.destroy();
   controller = null;
   giveUpBar.update(null);
-  if (room.phase === 'choosing') renderChoosing();
+  if (room.phase === 'picking') app.replaceChildren(pickingScreen(room, player.id, modifierSends));
+  else if (room.phase === 'choosing') renderChoosing();
   else if (room.phase === 'spinning') renderSpinning();
   else if (room.phase === 'standings') renderStandings();
   else if (room.phase === 'results') renderResults();
@@ -801,8 +804,24 @@ function renderChoosing() {
   );
 }
 
+/** What the modifier screens send. (Anything refused has already been overtaken, and the screen with it.) */
+const modifierSends = {
+  play: (id: ModifierId | null) => socket.emit('room:modifier', { id }, () => {}),
+  bet: (pick: string) => socket.emit('room:modifier', { id: null, pick }, () => {}),
+  use: (use: boolean) => socket.emit('room:pickNext', { use }, () => {}),
+  game: (game: string) => socket.emit('room:pickNext', { game }, () => {}),
+};
+
 function renderSpinning() {
   const spin = room!.spin!;
+  if (spinTimer) clearTimeout(spinTimer);
+  if (spin.window && spin.stopsInMs <= 0) {
+    const scroll = app.querySelector('.mo-list')?.scrollTop ?? 0;
+    app.replaceChildren(windowScreen(room!, playerId!, modifierSends));
+    const list = app.querySelector('.mo-list');
+    if (list) list.scrollTop = scroll;
+    return;
+  }
   const session = room!.session;
   const status = h('h2', {}, 'Spinning the wheel…');
   const call = spin.call ? callButtons(spin.call, spin.msLeft) : null;
@@ -819,8 +838,13 @@ function renderSpinning() {
     ),
   );
   // Only reveal the game (and the chance to call) once the wheel on the TV has stopped.
-  if (spinTimer) clearTimeout(spinTimer);
   spinTimer = setTimeout(() => {
+    if (spin.window) {
+      if (room?.spin?.id !== spin.id) return;
+      room.spin.msLeft -= room.spin.stopsInMs;
+      room.spin.stopsInMs = 0;
+      return renderSpinning();
+    }
     status.textContent = `Next up: ${spin.entries[spin.targetIndex].label}`;
     if (call) call.hidden = false;
   }, spin.stopsInMs);

@@ -48,7 +48,7 @@ class MissingLinks implements MiniGame {
   private shown: number[] = [];
   private by: LinkWord['by'][] = [];
   private lateGoes: number[] = [];
-  private teams = new Map<string, LinkTeam>();
+  private sides = new Map<string, LinkTeam>();
   private control: LinkTeam = 'pink';
   private starter: LinkTeam = 'pink';
   /** Turns each team has had at picking, to pass it round. */
@@ -72,7 +72,7 @@ class MissingLinks implements MiniGame {
   ) {}
 
   start() {
-    shuffle(this.ctx.players().filter((p) => p.connected)).forEach((p, i) => this.teams.set(p.id, i % 2 === 0 ? 'blue' : 'pink'));
+    shuffle(this.ctx.players().filter((p) => p.connected)).forEach((p, i) => this.sides.set(p.id, i % 2 === 0 ? 'blue' : 'pink'));
     this.starter = Math.random() < 0.5 ? 'pink' : 'blue';
     this.startChain(1);
   }
@@ -101,7 +101,7 @@ class MissingLinks implements MiniGame {
   }
 
   private members(team: LinkTeam) {
-    return this.ctx.players().filter((p) => p.connected && this.teams.get(p.id) === team);
+    return this.ctx.players().filter((p) => p.connected && this.sides.get(p.id) === team);
   }
 
   private startPick() {
@@ -128,7 +128,7 @@ class MissingLinks implements MiniGame {
 
   onInput(playerId: string, raw: unknown) {
     const input = raw as LinksInput;
-    if (!input || this.teams.get(playerId) !== this.control) return;
+    if (!input || this.sides.get(playerId) !== this.control) return;
     if (this.phase === 'pick' && input.type === 'pick') {
       if (playerId === this.pickerId && openEnds(this.by.map((by) => ({ by }))).includes(input.index)) this.choose(input.index);
       return;
@@ -148,7 +148,7 @@ class MissingLinks implements MiniGame {
   }
 
   private canGiveUp(playerId: string) {
-    return this.phase === 'guess' && this.teams.get(playerId) === this.control && !this.passed.has(playerId);
+    return this.phase === 'guess' && this.sides.get(playerId) === this.control && !this.passed.has(playerId);
   }
 
   private answer(playerId: string | null, text: string) {
@@ -175,10 +175,14 @@ class MissingLinks implements MiniGame {
     this.shown[index] = this.chain[index].length;
   }
 
+  teams() {
+    return (['pink', 'blue'] as const).map((team) => ({ members: [...this.sides].filter(([, t]) => t === team).map(([id]) => id), score: this.totals[team] }));
+  }
+
   private award(team: LinkTeam, points: number) {
     this.chainPoints[team] += points;
     this.totals[team] += points;
-    for (const [id, t] of this.teams) {
+    for (const [id, t] of this.sides) {
       if (t !== team) continue;
       this.gamePoints.set(id, (this.gamePoints.get(id) ?? 0) + points);
       this.ctx.addScore(id, points);
@@ -193,7 +197,7 @@ class MissingLinks implements MiniGame {
     else if (pink > 0) for (const team of ['pink', 'blue'] as const) this.award(team, CHAIN_POINTS / 2);
     // Tickets are for the team's words (not for winning the chain): three pay in full.
     this.ctx.puzzleOver?.(
-      [...this.teams].map(([id, team]) => {
+      [...this.sides].map(([id, team]) => {
         const words = this.by.filter((by) => by === team).length;
         return { id, share: Math.min(1, words / TICKET_WORDS), did: { amount: words, of: 'words' } };
       }),
@@ -231,7 +235,7 @@ class MissingLinks implements MiniGame {
         id: p.id,
         name: p.name,
         color: p.color,
-        team: this.teams.get(p.id) ?? null,
+        team: this.sides.get(p.id) ?? null,
         score: p.score,
         gamePoints: this.gamePoints.get(p.id) ?? 0,
       })),
@@ -244,7 +248,7 @@ class MissingLinks implements MiniGame {
     if (!player) return;
     const view: LinksPlayerView = {
       ...this.base(),
-      myTeam: this.teams.get(playerId) ?? null,
+      myTeam: this.sides.get(playerId) ?? null,
       isPicker: this.phase === 'pick' && playerId === this.pickerId,
       gamePoints: this.gamePoints.get(playerId) ?? 0,
       score: player.score,

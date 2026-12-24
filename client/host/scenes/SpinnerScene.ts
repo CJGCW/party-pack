@@ -3,6 +3,7 @@ import { DANGER, GOLD, INK, STONE, ball, shade } from '../art';
 import { roundOf } from '../../../shared/protocol';
 import type { CallState, RoomState, SpinState } from '../../../shared/protocol';
 import { listen, net } from '../net';
+import { drawNextUp, face } from '../nextUp';
 import { sound } from '../sound/effects';
 import { COLORS, HEIGHT, WIDTH, addBackdrop, burstConfetti, hex, panel, text } from '../theme';
 
@@ -36,6 +37,11 @@ export class SpinnerScene extends Phaser.Scene {
   private callTimer: Phaser.GameObjects.Text | null = null;
   private callEndsAt = 0;
   private callShowTimer: Phaser.Time.TimerEvent | null = null;
+  /** The game that's come up, and what's been played on it: over the wheel, once it's been seen to stop. */
+  private nextLayer!: Phaser.GameObjects.Container;
+  private nextTimer: Phaser.Time.TimerEvent | null = null;
+  private nextClock: Phaser.GameObjects.Text | null = null;
+  private playedSoFar = 0;
 
   constructor() {
     super(SpinnerScene.KEY);
@@ -50,6 +56,9 @@ export class SpinnerScene extends Phaser.Scene {
     this.announce = this.add.container(CENTER_X, CENTER_Y).setDepth(30);
     this.callLayer = this.add.container(0, 0).setDepth(20);
     this.callTimer = null;
+    this.nextLayer = this.add.container(0, 0).setDepth(40);
+    this.nextClock = null;
+    this.nextTimer = null;
 
     listen(this, 'room', (s: RoomState) => this.applyState(s));
     if (net.room) this.applyState(net.room);
@@ -57,6 +66,7 @@ export class SpinnerScene extends Phaser.Scene {
 
   update() {
     this.callTimer?.setText(`Starting in ${Math.max(0, Math.ceil((this.callEndsAt - performance.now()) / 1000))}`);
+    if (this.nextClock?.active) this.nextClock.setText(String(Math.max(0, Math.ceil((this.callEndsAt - performance.now()) / 1000))));
     if (!this.wheel) return;
     // Flick the arrow each time a slice boundary passes under it, like a real wheel's clicker.
     const slice = this.sliceUnderArrow();
@@ -72,20 +82,79 @@ export class SpinnerScene extends Phaser.Scene {
   }
 
   private applyState(state: RoomState) {
+    if (state.picking && state.session) return this.showPicking(state);
     if (state.wheelChoice && state.session) return this.showChoice(state);
     if (!state.spin || !state.session) return;
-    const key = `${state.session.round}`;
+    const key = `${state.spin.id}`;
     if (key !== this.spinKey) {
       this.spinKey = key;
-      this.buildWheel(state.spin, state);
-      this.startSpin(state.spin);
+      this.clearNext();
+      if (!state.spin.pickedBy) {
+        this.buildWheel(state.spin, state);
+        this.startSpin(state.spin);
+      } else sound('right');
     }
+    this.showNext(state);
     this.renderCalls(state.spin.call, state);
     this.callEndsAt = performance.now() + state.spin.msLeft;
     // The calls show once the wheel stops.
     this.callShowTimer?.remove();
     this.callLayer.setVisible(state.spin.stopsInMs <= 0);
     if (state.spin.stopsInMs > 0) this.callShowTimer = this.time.delayedCall(state.spin.stopsInMs, () => this.callLayer.setVisible(true));
+  }
+
+  private clearNext() {
+    this.nextTimer?.remove();
+    this.nextTimer = this.nextClock = null;
+    this.playedSoFar = 0;
+    this.nextLayer.removeAll(true);
+  }
+
+  /** The game that's come up, when things can be played on it (or it was picked, and there's no wheel). */
+  private showNext(state: RoomState) {
+    const spin = state.spin!;
+    this.nextTimer?.remove();
+    if (!spin.window && !spin.pickedBy) return;
+    const entry = spin.entries[spin.targetIndex];
+    const draw = () => {
+      const s = net.room ?? state;
+      if (s.spin?.id !== spin.id) return;
+      this.nextClock = drawNextUp(this, this.nextLayer, s, s.spin.window, s.spin.window?.game ?? entry.label, s.spin.pickedBy);
+      const n = s.spin.window?.played.length ?? 0;
+      if (n > this.playedSoFar) sound(s.spin.window!.played.at(-1)!.id === 'bounty' ? 'stamp' : 'powerup');
+      this.playedSoFar = n;
+    };
+    // The wheel stops, and there's a moment to see what on. (Straight away once it's up.)
+    if (spin.pickedBy || this.nextLayer.length) draw();
+    else this.nextTimer = this.time.delayedCall(spin.stopsInMs + 1300, draw);
+  }
+
+  /** Before the wheel: who can pick the next game, or is. */
+  private showPicking(state: RoomState) {
+    const p = state.picking!;
+    this.callEndsAt = performance.now() + p.msLeft;
+    const thinking = p.chooserId ? [p.chooserId] : p.holders.filter((id) => !p.decided.includes(id));
+    const key = `pick|${state.session!.round}|${p.chooserId}|${thinking.join()}`;
+    if (key === this.spinKey) return;
+    if (p.chooserId) sound('powerup');
+    this.spinKey = key;
+    this.clearNext();
+    this.layer.removeAll(true);
+    this.announce.removeAll(true);
+    this.callLayer.removeAll(true);
+    this.wheel = null;
+    this.layer.add(text(this, CENTER_X, 70, `Round ${roundOf(state.session!)}`, 52, COLORS.accent, { fontStyle: '700' }));
+    this.renderScores(state);
+    const size = Math.min(300, 1600 / thinking.length);
+    thinking.forEach((id, i) => {
+      const x = CENTER_X + (i - (thinking.length - 1) / 2) * size * 1.1;
+      this.layer.add(face(this, state, id, x - size / 2, 250, size));
+      const who = state.players.find((o) => o.id === id);
+      this.layer.add(text(this, x, 280 + size, who?.name ?? '?', Math.min(72, size / 4), '#ffffff', { fontStyle: '700' }));
+    });
+    this.layer.add(text(this, CENTER_X, 730, p.chooserId ? 'is picking the next game…' : 'can pick the next game', 56, COLORS.text));
+    this.callTimer = text(this, CENTER_X, 830, '', 40, COLORS.muted);
+    this.layer.add(this.callTimer);
   }
 
   /** Before the spin, with two wheels: who's picking, and the two wheels up for grabs. */
@@ -95,7 +164,9 @@ export class SpinnerScene extends Phaser.Scene {
     this.callEndsAt = performance.now() + choice.msLeft;
     if (key === this.spinKey) return;
     this.spinKey = key;
+    this.clearNext();
     this.layer.removeAll(true);
+    this.announce.removeAll(true);
     this.callLayer.removeAll(true);
     this.wheel = null;
     const chooser = state.players.find((p) => p.id === choice.chooserId);
@@ -165,6 +236,7 @@ export class SpinnerScene extends Phaser.Scene {
     const wheelName = spin.wheel ? ` · ${spin.wheel === 'app' ? 'App games' : 'Other games'}` : '';
     this.layer.add(text(this, CENTER_X, 70, `Round ${roundOf(round)}${wheelName}`, 52, COLORS.accent, { fontStyle: '700' }));
     this.renderScores(state);
+    if (spin.vetoed) this.layer.add(text(this, CENTER_X, 116, `${state.players.find((p) => p.id === spin.vetoed!.by)?.name ?? '?'} vetoed ${spin.vetoed.game}`, 32, '#ff8a9a', { fontStyle: '700' }));
 
     this.sliceDeg = 360 / entries.length;
     const wheel = this.add.container(CENTER_X, CENTER_Y);

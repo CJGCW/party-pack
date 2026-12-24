@@ -27,6 +27,7 @@ export const TRIVIA: GameInfo = {
  */
 export const TRIVIA_QUEST: GameInfo = {
   id: 'trivia-quest',
+  oneTeam: true,
   name: 'Team Trivia',
   description: 'Co-op. Correct answers clear stages for the whole team; wrong ones cost a life. Clear every stage before everyone is out.',
   minPlayers: 1,

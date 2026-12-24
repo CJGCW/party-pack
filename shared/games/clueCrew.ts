@@ -7,6 +7,7 @@ import type { GameInfo, GiveUpView } from '../protocol';
  */
 export const CLUE_CREW: GameInfo = {
   id: 'clue-crew',
+  oneTeam: true,
   name: 'Clue Crew',
   description:
     'Co-op word clues. Each of you secretly knows some of the words to find, and a couple of traps. Take turns giving one-word clues; the others guess.',

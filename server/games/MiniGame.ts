@@ -1,4 +1,5 @@
 import type { GameInfo, PlayerInfo } from '../../shared/protocol';
+import type { OwedBounty } from '../../shared/tickets/modifiers';
 import type { Earned, PuzzleResult } from '../../shared/tickets/tickets';
 
 /** What a running mini game is allowed to do to its room. */
@@ -47,6 +48,8 @@ export interface MiniGame {
   /** Re-send current views, e.g. after the host or a player reconnects. */
   syncHost(): void;
   syncPlayer(playerId: string): void;
+  /** Games with teams: who was on each, and how it did. Asked when the game's finished. */
+  teams?(): { members: string[]; score: number }[];
   /** Stop timers. Called whenever the game ends, normally or not. */
   dispose(): void;
 }
@@ -69,6 +72,8 @@ export interface GameOptions {
   tickets?: boolean;
   /** Games played after rounds: the game just played, and what it paid everyone in tickets (whether or not they're on). */
   finished?: { name: string; earned: Earned[] };
+  /** Games played after rounds: what the loser of the game just played has to do (see shared/tickets/modifiers.ts). */
+  owed?: OwedBounty[];
   /** A callable game played after rounds (GameInfo.calls): the options players called this round. */
   calls?: string[];
 }
@@ -87,6 +92,8 @@ export interface MiniGameDefinition {
   skipAfterRound?(options: GameOptions): boolean;
   /** Games played after rounds: whether, with these lobby choices, games pay tickets to spend in it. */
   paysTickets?(choices: Record<string, string> | undefined): boolean;
+  /** Games played after rounds, that take tickets: something for a loser to do, not one of `avoid` if it can help it (null: there's nothing). */
+  drawBounty?(avoid: string[]): string | null;
   /**
    * Games played after rounds: asked at the start of each session. True means rounds carry on,
    * however many the lobby set, until the game calls GameContext.endSession. Asked again after

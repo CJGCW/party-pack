@@ -1,0 +1,12 @@
+{
+  "modifiers": {
+    "next": { "name": "Pick the next game", "tickets": 50, "says": "Choose what everyone plays next", "when": "before" },
+    "veto": { "name": "Veto", "tickets": 35, "says": "Skip this game and spin again", "when": "after" },
+    "all": { "name": "Winner takes all", "tickets": 35, "says": "The winner gets everyone's tickets", "when": "after" },
+    "call": { "name": "Call it", "tickets": 50, "says": "Win: yours triple. Lose: your opponents get them", "when": "after" },
+    "double": { "name": "Double stakes", "tickets": 75, "says": "Everyone's tickets are doubled", "when": "after" },
+    "bounty": { "name": "Bounty Hunting", "tickets": 25, "says": "The loser does a bounty", "when": "after" },
+    "shield": { "name": "Shield", "tickets": 200, "says": "Blocks a punishment", "when": "automatic" }
+  },
+  "windowSeconds": 10
+}

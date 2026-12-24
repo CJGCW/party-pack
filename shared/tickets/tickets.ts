@@ -65,6 +65,8 @@ export interface Earned {
   id: string;
   tickets: number;
   note: string;
+  /** Why it isn't what the game paid, a line each (see ./modifiers). */
+  why?: string[];
 }
 
 export const TICKET_SETTINGS = sheet.settings;
