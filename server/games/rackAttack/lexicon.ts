@@ -36,6 +36,11 @@ export function isBoardWord(word: string): boolean {
   return LEMMAS.has(word) || (word.endsWith('S') && LEMMAS.has(word.slice(0, -1)));
 }
 
+/** The same familiar words without the plurals, any length. */
+export function isCommonWord(word: string): boolean {
+  return LEMMAS.has(word) && !isOffensive(word.toLowerCase());
+}
+
 // ---- Letter tree for finding plays ----------------------------------------------
 // A trie stored in flat arrays (first child, next sibling, letter, end-of-word),
 // which keeps ~200k words in a few megabytes.

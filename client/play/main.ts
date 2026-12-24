@@ -10,6 +10,10 @@ import { CONCENTRATION } from '../../shared/games/concentration';
 import { EXTERNAL, MAX_EXTERNAL_GAMES, parseExternalGames } from '../../shared/games/external';
 import { TWENTY_ONE } from '../../shared/games/twentyOne';
 import { LONGEST_WORD } from '../../shared/games/longestWord';
+import { NUMBERS_GAME } from '../../shared/games/numbersGame';
+import { CONUNDRUM } from '../../shared/games/conundrum';
+import { MISSING_LINKS } from '../../shared/games/missingLinks';
+import { CASE_CLOSED } from '../../shared/games/caseClosed';
 import { MAZE_RACE } from '../../shared/games/mazeRace';
 import { PEG_DROP } from '../../shared/games/pegDrop';
 import { STAR_SPLAT } from '../../shared/games/starSplat';
@@ -89,6 +93,10 @@ import { createConcentration } from './games/concentration';
 import { createExternal } from './games/external';
 import { createTwentyOne } from './games/twentyOne';
 import { createLongestWord } from './games/longestWord';
+import { createNumbersGame } from './games/numbersGame';
+import { createConundrum } from './games/conundrum';
+import { createMissingLinks } from './games/missingLinks';
+import { createCaseClosed } from './games/caseClosed';
 import { createMazeRace } from './games/mazeRace';
 import { createPegDrop } from './games/pegDrop';
 import { createStarSplat } from './games/starSplat';
@@ -189,6 +197,10 @@ const CONTROLLERS: Record<string, ControllerFactory> = {
   [TWENTY_ONE.id]: createTwentyOne,
   [RACK_ATTACK.id]: createRackAttack,
   [LONGEST_WORD.id]: createLongestWord,
+  [NUMBERS_GAME.id]: createNumbersGame,
+  [CONUNDRUM.id]: createConundrum,
+  [MISSING_LINKS.id]: createMissingLinks,
+  [CASE_CLOSED.id]: createCaseClosed,
   [PEG_DROP.id]: createPegDrop,
   [MAZE_RACE.id]: createMazeRace,
   [STAR_SPLAT.id]: createStarSplat,

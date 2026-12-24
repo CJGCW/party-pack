@@ -445,11 +445,85 @@ button.server-link { margin-top: 32px; width: 100%; font-size: 16px; }
 .lw-letters, .lw-word { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; touch-action: manipulation; }
 .lw .ra-tile .ra-letter { font-size: clamp(18px, 6vw, 34px); font-weight: 700; }
 .lw-word { margin-top: 12px; padding: 6px; border-radius: 10px; background: var(--empty); min-height: calc((100vw - 32px) / 9 + 12px); }
-.lw-word .ra-tile { background: var(--accent); box-shadow: 0 3px 0 #c99a2e; }
+.lw-word .ra-tile { align-self: start; background: var(--accent); box-shadow: 0 3px 0 #c99a2e; }
 .lw-word .ra-tile.lw-bad { background: var(--danger); box-shadow: none; }
 .lw-empty { background: var(--panel); box-shadow: none; cursor: default; }
 .lw-pick-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: auto; padding-bottom: 8px; }
 .lw-pick-buttons .lw-pick { font-size: 24px; padding: 28px 6px; }
+
+/* ---------- Conundrum (on Longest Word's letters and Letter Drop's buzzer) ---------- */
+
+.cn-down { background: #4a7fd6; box-shadow: 0 3px 0 #315aa0; }
+.cn-meaning { color: var(--muted); text-align: center; font-style: italic; font-size: 17px; }
+.cn-buttons { margin-top: 0; }
+.cn-buttons button:has(~ [hidden]) { grid-column: 1 / -1; }
+
+/* ---------- Missing Links ---------- */
+
+.ml { display: flex; flex-direction: column; gap: 10px; min-height: calc(100dvh - 32px - var(--bars)); }
+.ml [hidden] { display: none; }
+.ml-chain { display: flex; flex-direction: column; align-items: center; gap: 10px; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
+.ml-word { --cell: clamp(26px, 8.6vw, 40px); display: flex; gap: 4px; padding: 5px; border-radius: 12px; }
+/* Every hidden word is the same size, so as not to say how long it is. */
+.ml-word.hidden { box-sizing: border-box; min-width: calc(6 * var(--cell) + 30px); min-height: calc(var(--cell) + 10px); background: var(--panel-light); }
+.ml-cell { width: var(--cell); aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 7px; background: #fff; color: var(--bg); font-size: clamp(17px, 5.6vw, 26px); font-weight: 700; }
+.ml-word.pink .ml-cell { background: #f472d0; }
+.ml-word.blue .ml-cell { background: #5ec8f2; }
+.ml-word.nobody .ml-cell { background: #8f86b8; }
+.ml-word.current { box-shadow: 0 0 0 4px var(--accent); }
+.ml-word.open { box-shadow: 0 0 0 4px var(--danger); background: #6a5fb0; cursor: pointer; }
+.ml-chain.near { gap: 6px; }
+
+/* ---------- Case Closed ---------- */
+
+.cc { display: flex; flex-direction: column; gap: 10px; min-height: calc(100dvh - 32px - var(--bars)); user-select: none; -webkit-user-select: none; }
+.cc [hidden] { display: none; }
+.cc .tu-status { min-height: 2.6em; line-height: 1.3; }
+.cc-cases { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; touch-action: manipulation; }
+.cc-case { width: auto; margin: 0; padding: 0; height: clamp(32px, 5.4dvh, 54px); border: 0; border-radius: 9px; background: #59638a; color: var(--bg); font-size: 21px; font-weight: 700; box-shadow: none; opacity: 1; }
+.cc-cases.mine .cc-case { background: #c5cfe6; }
+.cc-case:disabled { opacity: 1; }
+.cc-case.gone { visibility: hidden; }
+.cc-cases .cc-case.ours { background: var(--accent); }
+.cc-cases .cc-case.current { background: #fff; }
+.cc-offer { display: flex; flex-direction: column; align-items: center; gap: 4px; color: var(--muted); font-size: 18px; text-align: center; }
+.cc-offer b { color: var(--accent); font-size: clamp(38px, 13vw, 58px); line-height: 1.1; }
+.cc-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.cc-choice { margin: 0; padding: 0 8px; min-height: clamp(70px, 14dvh, 130px); border: 0; border-radius: 18px; color: var(--bg); font-size: 27px; font-weight: 700; }
+.cc-choice.good { background: #6ee7b7; }
+.cc-choice.bad { background: #ff5d73; }
+.cc-choice:disabled { opacity: 0.25; }
+.cc-choice.picked { opacity: 1; outline: 4px solid #fff; }
+.cc-board { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
+.cc-board > div { display: flex; flex-direction: column; gap: 3px; }
+.cc-amount { padding: 0 8px; border-radius: 5px; background: #4f7df3; color: #fff; font-size: clamp(12px, 2.1dvh, 18px); line-height: 1.35; font-weight: 700; text-align: center; }
+.high .cc-amount { background: #f5b83d; color: var(--bg); }
+.cc-amount.gone { opacity: 0.13; }
+
+/* ---------- Numbers Game ---------- */
+
+.ng [hidden] { display: none; }
+.ng-target { align-self: center; min-width: 200px; text-align: center; padding: 2px 22px; border-radius: 14px; border: 3px solid var(--panel-light); background: #05030f; color: var(--accent); font-size: 54px; font-weight: 700; letter-spacing: 6px; }
+.ng-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; touch-action: manipulation; }
+.ng .ra-tile { aspect-ratio: 1.55; border-radius: 14px; background: #fff; box-shadow: 0 4px 0 #b8b0e8; }
+.ng .ra-tile.made { background: #f6e7b8; box-shadow: 0 4px 0 #c9b27a; }
+.ng .ra-tile.selected { background: var(--accent); box-shadow: 0 7px 0 #c99a2e; }
+.ng .ra-tile .ra-letter { font-size: clamp(28px, 10vw, 46px); font-weight: 700; }
+.ng .ra-tile .ra-letter.long { font-size: clamp(18px, 6.5vw, 30px); }
+.ng .ra-tile.ng-empty { background: #4a7fd6; box-shadow: 0 4px 0 #315aa0; cursor: default; }
+.ng .ra-tile.ng-empty.gone { background: var(--empty); box-shadow: none; }
+.ng-ops { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 4px; }
+.ng-op { background: var(--panel-light); font-size: 38px; line-height: 1; padding: 14px 0 18px; touch-action: manipulation; }
+.ng-op.on { background: var(--accent); color: var(--bg); }
+.ng .ra-buttons { margin-top: 0; padding-bottom: 0; }
+.ng .ra-status { min-height: 1.4em; }
+.ng-sums { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 20px; }
+.ng-label { color: var(--muted); font-size: 16px; margin-top: 8px; }
+.ng-best { color: var(--accent); }
+.ng-pick { display: flex; flex-direction: column; gap: 16px; margin: auto 0; }
+.ng-ask { text-align: center; font-size: 28px; }
+.ng-large { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.ng-large button { font-size: 36px; padding: 26px 0; }
 
 /* ---------- Maze Race ---------- */
 

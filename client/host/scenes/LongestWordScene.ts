@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { CountdownClock } from '../countdownClock';
 import { addHudBar } from '../hud';
 import { LETTER_COUNT, VOWELS, type LongestHostPlayer, type LongestHostView } from '../../../shared/games/longestWord';
 import { listen, net } from '../net';
@@ -39,7 +40,7 @@ export class LongestWordScene extends Phaser.Scene {
   private timerText!: Phaser.GameObjects.Text;
   private boardLayer!: Phaser.GameObjects.Container;
   private panelLayer!: Phaser.GameObjects.Container;
-  private clock!: Phaser.GameObjects.Graphics;
+  private clock!: CountdownClock;
   private overlay!: Phaser.GameObjects.Container;
 
   constructor() {
@@ -57,7 +58,7 @@ export class LongestWordScene extends Phaser.Scene {
     this.timerText = text(this, WIDTH - 140, 70, '', 64, COLORS.text, { fontStyle: '700' });
     this.boardLayer = this.add.container(0, 0);
     this.panelLayer = this.add.container(0, 0);
-    this.clock = this.add.graphics();
+    this.clock = new CountdownClock(this, CLOCK_X, CLOCK_Y, CLOCK_R);
     this.overlay = this.add.container(0, 0).setDepth(50);
 
     listen(this, 'gameView', (v: LongestHostView) => this.applyView(v));
@@ -72,7 +73,7 @@ export class LongestWordScene extends Phaser.Scene {
 
   update() {
     const v = this.view;
-    this.clock.clear();
+    if (v?.phase !== 'solve') this.clock.clear();
     if (!v || (v.phase !== 'solve' && v.phase !== 'pick')) {
       this.timerText.setText('');
       return;
@@ -80,24 +81,7 @@ export class LongestWordScene extends Phaser.Scene {
     const left = Math.max(0, this.phaseEndsAt - performance.now());
     const secs = Math.ceil(left / 1000);
     this.timerText.setText(String(secs)).setColor(secs <= 5 ? COLORS.danger : COLORS.text);
-    if (v.phase !== 'solve') return;
-
-    // The clock: a face that fills in as time runs out.
-    const done = 1 - left / Math.max(1, v.phaseMs);
-    const start = -Math.PI / 2;
-    this.clock.fillStyle(0xf6f3ff, 1).fillCircle(CLOCK_X, CLOCK_Y, CLOCK_R);
-    this.clock.fillStyle(secs <= 5 ? 0xff5d73 : 0x5ec8f2, 1);
-    this.clock.slice(CLOCK_X, CLOCK_Y, CLOCK_R - 10, start, start + done * Math.PI * 2, false).fillPath();
-    this.clock.lineStyle(10, COLORS.panelLight, 1).strokeCircle(CLOCK_X, CLOCK_Y, CLOCK_R);
-    for (let i = 0; i < 12; i++) {
-      const a = start + (i / 12) * Math.PI * 2;
-      const r1 = i % 3 === 0 ? CLOCK_R - 40 : CLOCK_R - 25;
-      this.clock.lineStyle(i % 3 === 0 ? 8 : 4, 0x140f2e, 1);
-      this.clock.lineBetween(CLOCK_X + Math.cos(a) * r1, CLOCK_Y + Math.sin(a) * r1, CLOCK_X + Math.cos(a) * (CLOCK_R - 10), CLOCK_Y + Math.sin(a) * (CLOCK_R - 10));
-    }
-    const hand = start + done * Math.PI * 2;
-    this.clock.lineStyle(10, 0x140f2e, 1).lineBetween(CLOCK_X, CLOCK_Y, CLOCK_X + Math.cos(hand) * (CLOCK_R - 30), CLOCK_Y + Math.sin(hand) * (CLOCK_R - 30));
-    this.clock.fillStyle(0x140f2e, 1).fillCircle(CLOCK_X, CLOCK_Y, 14);
+    if (v.phase === 'solve') this.clock.draw(left, v.phaseMs);
   }
 
   private applyView(view: LongestHostView) {

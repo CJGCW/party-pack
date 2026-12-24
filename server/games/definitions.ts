@@ -5,14 +5,14 @@ import type { WordDefinition } from '../../shared/games/wordleRace';
 
 // Offline definitions from WordNet (Princeton's lexical database), so the game
 // still works on a LAN without internet. WordNet covers roughly half of the
-// 5-letter dictionary; very obscure words simply have no definition.
+// dictionary; very obscure words simply have no definition.
 
 type Pos = 'noun' | 'verb' | 'adj' | 'adv';
 const POS_LIST: Pos[] = ['noun', 'verb', 'adj', 'adv'];
 const POS_LABEL: Record<Pos, string> = { noun: 'noun', verb: 'verb', adj: 'adjective', adv: 'adverb' };
 
-/** Only short lemmas matter: every answer is 5 letters, and its base form is no longer. */
-const MAX_LEMMA_LENGTH = 5;
+/** Only short lemmas matter: the longest answers are 9 letters (Longest Word, Conundrum), and a base form is no longer. */
+const MAX_LEMMA_LENGTH = 9;
 
 interface IndexEntry {
   /** How often this word is used in this part of speech (WordNet "tagsense_cnt"). */

@@ -6,6 +6,10 @@ import { CONCENTRATION } from '../../shared/games/concentration';
 import { EXTERNAL } from '../../shared/games/external';
 import { TWENTY_ONE } from '../../shared/games/twentyOne';
 import { LONGEST_WORD } from '../../shared/games/longestWord';
+import { NUMBERS_GAME } from '../../shared/games/numbersGame';
+import { CONUNDRUM } from '../../shared/games/conundrum';
+import { MISSING_LINKS } from '../../shared/games/missingLinks';
+import { CASE_CLOSED } from '../../shared/games/caseClosed';
 import { MAZE_RACE } from '../../shared/games/mazeRace';
 import { PEG_DROP } from '../../shared/games/pegDrop';
 import { STAR_SPLAT } from '../../shared/games/starSplat';
@@ -83,6 +87,10 @@ import { ConcentrationScene } from './scenes/ConcentrationScene';
 import { ExternalScene } from './scenes/ExternalScene';
 import { LobbyScene } from './scenes/LobbyScene';
 import { LongestWordScene } from './scenes/LongestWordScene';
+import { NumbersGameScene } from './scenes/NumbersGameScene';
+import { ConundrumScene } from './scenes/ConundrumScene';
+import { MissingLinksScene } from './scenes/MissingLinksScene';
+import { CaseClosedScene } from './scenes/CaseClosedScene';
 import { MazeRaceScene } from './scenes/MazeRaceScene';
 import { PegDropScene } from './scenes/PegDropScene';
 import { StarSplatScene } from './scenes/StarSplatScene';
@@ -175,6 +183,10 @@ const GAME_SCENES: Record<string, string> = {
   [TWENTY_ONE.id]: TwentyOneScene.KEY,
   [RACK_ATTACK.id]: RackAttackScene.KEY,
   [LONGEST_WORD.id]: LongestWordScene.KEY,
+  [NUMBERS_GAME.id]: NumbersGameScene.KEY,
+  [CONUNDRUM.id]: ConundrumScene.KEY,
+  [MISSING_LINKS.id]: MissingLinksScene.KEY,
+  [CASE_CLOSED.id]: CaseClosedScene.KEY,
   [PEG_DROP.id]: PegDropScene.KEY,
   [MAZE_RACE.id]: MazeRaceScene.KEY,
   [STAR_SPLAT.id]: StarSplatScene.KEY,
@@ -279,6 +291,10 @@ game.scene.add(ConcentrationScene.KEY, ConcentrationScene, false);
 game.scene.add(TwentyOneScene.KEY, TwentyOneScene, false);
 game.scene.add(RackAttackScene.KEY, RackAttackScene, false);
 game.scene.add(LongestWordScene.KEY, LongestWordScene, false);
+game.scene.add(NumbersGameScene.KEY, NumbersGameScene, false);
+game.scene.add(ConundrumScene.KEY, ConundrumScene, false);
+game.scene.add(MissingLinksScene.KEY, MissingLinksScene, false);
+game.scene.add(CaseClosedScene.KEY, CaseClosedScene, false);
 game.scene.add(PegDropScene.KEY, PegDropScene, false);
 game.scene.add(MazeRaceScene.KEY, MazeRaceScene, false);
 game.scene.add(StarSplatScene.KEY, StarSplatScene, false);

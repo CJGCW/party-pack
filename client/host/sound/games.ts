@@ -45,6 +45,10 @@ import type { SnatchView } from '../../../shared/games/snatch';
 import type { SnowBoardState } from '../../../shared/games/snowChase';
 import type { StackState } from '../../../shared/games/stacker';
 import type { TankWorld } from '../../../shared/games/tankYard';
+import { SPIN_MS, TILE_MS, type NumbersHostView } from '../../../shared/games/numbersGame';
+import type { ConundrumHostView } from '../../../shared/games/conundrum';
+import type { LinksHostView } from '../../../shared/games/missingLinks';
+import { AMOUNTS as CASE_AMOUNTS, type CaseHostView } from '../../../shared/games/caseClosed';
 import type { TossUpHostView } from '../../../shared/games/tossUp';
 import type { TriviaHostView } from '../../../shared/games/trivia';
 import type { TossWorld } from '../../../shared/games/tubToss';
@@ -69,7 +73,7 @@ import { duckMusic, playMusic, setHurry, stopMusic, type Style } from './music';
 /** The tune each game has (its name makes it its own). Games not listed get 'bounce'; null is for ones that bring their own music, or want none. */
 const TUNES: Record<string, Style | null> = {
   'note-rush': null, 'power-beat': null, external: null,
-  'wordle-race': 'quiz', 'toss-up': 'quiz', trivia: 'quiz', 'trivia-quest': 'quiz', 'pick-em': 'quiz', 'pick-em-coop': 'quiz', 'rack-attack': 'quiz', 'clue-crew': 'sneaky', concentration: 'puzzle', blockbusters: 'quiz', twentyOne: 'lobby', 'longest-word': 'quiz',
+  'wordle-race': 'quiz', 'toss-up': 'quiz', trivia: 'quiz', 'trivia-quest': 'quiz', 'pick-em': 'quiz', 'pick-em-coop': 'quiz', 'rack-attack': 'quiz', 'clue-crew': 'sneaky', concentration: 'puzzle', blockbusters: 'quiz', twentyOne: 'lobby', 'longest-word': 'quiz', 'numbers-game': 'quiz', conundrum: 'quiz', 'missing-links': 'quiz', 'case-closed': 'sneaky',
   'peg-drop': 'drift', 'maze-race': 'chase', 'star-splat': 'sport', 'cave-flyer': 'arcade', stacker: 'arcade', 'tile-tilt': 'sport', 'tempest-run': 'chase', 'helix-drop': 'arcade', 'sky-hop': 'bounce', 'snow-chase': 'chase', 'road-hop': 'bounce',
   poppit: 'puzzle', 'unblock-car': 'puzzle', blackout: 'sneaky', 'short-fuse': 'battle', detour: 'chase', minesweeper: 'sneaky', 'pipe-flow': 'puzzle', 'light-trails': 'arcade', 'bump-ring': 'sport', 'hex-heat': 'battle', 'fruit-rush': 'bounce', 'tub-toss': 'sport', 'wumble-rumble': 'bounce', 'crash-course': 'chase', 'wrong-turn': 'sneaky',
   'sky-joust': 'battle', 'keep-guard': 'battle', 'blast-grid': 'battle', 'tank-yard': 'battle', 'bubble-brawl': 'bounce', 'gem-rush': 'puzzle', 'brick-bash': 'arcade', 'castle-crush': 'battle', 'strike-zone': 'sport', 'curl-up': 'lobby', 'idol-tower': 'sneaky', 'ink-run': 'puzzle', 'gizmo-goal': 'puzzle',
@@ -434,6 +438,54 @@ const GAMES: Record<string, Hear> = {
     for (const e of n.feed) if (!heardAlready.has(e.seq)) sound(e.result === 'right' ? 'right' : e.result === 'wrong' ? 'wrong' : 'dud');
   }),
   'longest-word': view<{ letters: string[] }>((w, n) => n.letters.length > w.letters.length && sound('card')),
+  'numbers-game': view<NumbersHostView>((w, n) => {
+    if (n.phase === 'deal' && w.phase !== 'deal') {
+      n.tiles.forEach((_, i) => sound('card', { after: i * TILE_MS }));
+      // The target spins fast, then slower, and stops.
+      for (let t = 0, gap = 70; t < SPIN_MS - 60; t += gap, gap *= 1.05) sound('tick', { after: n.tiles.length * TILE_MS + t, v: 0.8 });
+    }
+    if (n.phase === 'solve' && w.phase !== 'solve') sound('go', { v: 0.8 });
+    n.players.forEach((p, i) => n.phase === 'solve' && p.locked && !w.players[i]?.locked && sound('lock'));
+    if (n.phase === 'reveal' && w.phase !== 'reveal') sound(n.players.some((p) => p.points > 0) ? 'right' : 'wrong');
+  }),
+  'missing-links': view<LinksHostView>((w, n) => {
+    if (n.phase === 'guess' && w.phase !== 'guess') sound('card');
+    if (n.phase === 'result' && w.phase !== 'result') {
+      sound(n.correct ? 'right' : 'wrong');
+      if (n.correct) sound('clang', { after: 220, v: 0.6 });
+    }
+    if (n.phase === 'chainEnd' && w.phase !== 'chainEnd') sound('fanfare');
+  }),
+  'case-closed': view<CaseHostView>((w, n) => {
+    if (n.ours && !w.ours) sound('lock');
+    n.players.forEach((p, i) => p.answered && !w.players[i]?.answered && (n.phase === 'offer' || n.phase === 'swap') && sound('lock'));
+    if (n.phase === w.phase) return;
+    if (n.phase === 'opening') {
+      sound('whoosh');
+      for (let i = 0; i < 6; i++) sound('tick', { after: 560 + i * 95, k: 0.7 + i * 0.05 });
+    }
+    if (n.phase === 'opened') {
+      sound('clack');
+      // One of the big ones going hurts; a small one is a relief.
+      const at = CASE_AMOUNTS.indexOf(n.opened[n.opened.length - 1].cents);
+      sound(at >= 20 ? 'wrong' : at >= 13 ? 'dud' : 'ding', { after: 120 });
+    }
+    if (n.phase === 'call') for (const ring of [0, 850, 1700]) for (let i = 0; i < 8; i++) sound('hurry', { after: ring + i * 55, k: i % 2 ? 1 : 1.25 });
+    if (n.phase === 'offer') sound('coin');
+    if (n.phase === 'swap') sound('sparkle');
+    if (n.phase === 'decided') {
+      if (n.players.some((p) => p.choice === 'deal')) [0, 130, 260].forEach((after) => sound('coin', { after }));
+      else sound('thunk');
+    }
+    if (n.phase === 'final') sound('tally');
+    if (n.phase === 'reveal') sound('fanfare');
+  }),
+  conundrum: view<ConundrumHostView>((w, n) => {
+    if (n.phase === 'solve' && w.phase === 'ready') sound('whoosh');
+    if (n.phase === 'buzzed' && w.phase !== 'buzzed') sound('buzzer');
+    if (n.lastGuess && JSON.stringify(n.lastGuess) !== JSON.stringify(w.lastGuess)) sound(n.lastGuess.correct ? 'right' : 'wrong');
+    else if (n.phase === 'reveal' && w.phase !== 'reveal') sound('dud');
+  }),
   blockbusters: view<BlockbustersHostView>((w, n) => {
     if (n.buzzer && !w.buzzer) sound('buzzer');
     if (n.correct !== null && w.correct === null) sound(n.correct ? 'right' : 'wrong');
