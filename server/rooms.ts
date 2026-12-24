@@ -33,6 +33,7 @@ import { GAMES, findGame } from './games';
 import type { GameOptions, MiniGame, RoundResult } from './games/MiniGame';
 import type { WheelKind } from '../shared/protocol';
 import { saveResults } from './saves';
+import { ledger } from './tickets/ledger';
 
 export interface SocketData {
   roomCode?: string;
@@ -267,6 +268,7 @@ export class Room {
         ? { previousScores: this.standings.previousScores, msLeft: Math.max(0, this.standings.endsAt - Date.now()) }
         : null,
       resultsMsLeft: Math.max(0, this.resultsEndAt - Date.now()),
+      saved: this.busy || !WHEEL_ENTRIES.some((e) => e.afterRounds) ? null : ledger.everyone(),
     };
   }
 
@@ -411,6 +413,16 @@ export class Room {
       );
     }
     this.settings = { enabled: [...new Set(enabled)], groups, choices, rounds, puzzlesPerRound: puzzles, externalGames };
+    this.broadcastState();
+    return null;
+  }
+
+  /** The VIP forgets saved tickets, or items won, for one player or (null) everyone. */
+  resetSaved(what: 'tickets' | 'items', name: string | null): string | null {
+    if (this.busy) return 'A game is in progress.';
+    if (what === 'tickets') ledger.resetTickets(name);
+    else if (what === 'items') ledger.resetItems(name);
+    else return 'Unknown reset.';
     this.broadcastState();
     return null;
   }

@@ -105,6 +105,8 @@ io.on('connection', (socket) => {
 
   socket.on('room:pause', ({ paused }, ack) => controlled(ack, (room) => room.setPaused(!!paused)));
 
+  socket.on('room:resetSaved', ({ what, name }, ack) => controlled(ack, (room) => room.resetSaved(what, typeof name === 'string' ? name : null)));
+
   socket.on('room:backToLobby', () => {
     const room = roomOf();
     if (room?.canControl(socket)) room.returnToLobby();

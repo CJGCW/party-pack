@@ -229,6 +229,16 @@ export interface RoomState {
   standings: StandingsState | null;
   /** Milliseconds left on the final results screen, during 'results'. */
   resultsMsLeft: number;
+  /** In the lobby, with an after-round game that wins things: what's saved for everyone who has something, here or not. */
+  saved: SavedSummary[] | null;
+}
+
+/** What's kept for a player between nights. */
+export interface SavedSummary {
+  name: string;
+  tickets: number;
+  /** Items won. */
+  items: number;
 }
 
 export type Ack<T = object> = (res: ({ ok: true } & T) | { ok: false; error: string }) => void;
@@ -252,6 +262,8 @@ export interface ClientToServerEvents {
   'room:backToLobby': () => void;
   /** VIP (or host): pause the session, so the next round doesn't start until it's resumed (or resume it). */
   'room:pause': (req: { paused: boolean }, ack: Ack) => void;
+  /** VIP, in the lobby: forget everyone's saved tickets, or the items they've won (or just one player's, by name). */
+  'room:resetSaved': (req: { what: 'tickets' | 'items'; name: string | null }, ack: Ack) => void;
   /** Mini-game specific input from a phone. */
   'game:input': (input: unknown) => void;
   /** Clock sync: the server's time (ms since the epoch), for timing games (see client/play/clock.ts). */

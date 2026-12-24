@@ -83,6 +83,7 @@ import { MAZE_MUNCHER } from '../../shared/games/mazeMuncher';
 import { WALKER_RESCUE } from '../../shared/games/walkerRescue';
 import { CASTLE_SIEGE } from '../../shared/games/castleSiege';
 import { PHONE_ADDONS, PHONE_EXTRAS } from './addons';
+import { savedReset } from './savedReset';
 import { h } from './dom';
 import { createGiveUpBar } from './giveUp';
 import { needsMotionPermission, requestMotionPermission } from './motion';
@@ -737,6 +738,16 @@ function wheelSettings(isVip: boolean): Node[] {
     stepper(settings.puzzlesPerRound, MIN_PUZZLES, MAX_PUZZLES, 'puzzle', (puzzlesPerRound) =>
       save({ ...settings, puzzlesPerRound }),
     ),
+    isVip &&
+      !!room!.saved &&
+      savedReset(
+        room!.saved,
+        (what, name) =>
+          socket.emit('room:resetSaved', { what, name }, (res) => {
+            if (!res.ok) errorEl.textContent = res.error;
+          }),
+        render,
+      ),
   );
 
   if (!isVip) return [card, h('p', {}, 'Waiting for the VIP to spin the wheel…')];

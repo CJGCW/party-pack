@@ -974,6 +974,17 @@ body.gave-up #app { opacity: 0.4; pointer-events: none; filter: grayscale(0.5); 
 .ext-players { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
 .ext-player { font-size: 20px; padding: 18px 8px; background: var(--panel-light); border: 3px solid transparent; color: var(--color); }
 .ext-player.on { background: var(--color); border-color: #ffffff; color: var(--bg); }
+/* The lobby's saved tickets and wins. */
+.saved { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 14px; background: rgba(0, 0, 0, 0.18); }
+.saved-open { font-size: 16px; padding: 12px; }
+.saved-people { display: flex; flex-direction: column; gap: 6px; max-height: 40dvh; overflow-y: auto; }
+.saved-who { flex: none; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 12px; font-size: 17px; background: var(--panel-light); box-shadow: none; }
+.saved-who small { font-size: 13px; font-weight: 500; }
+.saved-who.on { background: var(--accent); color: var(--bg); }
+.saved-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.saved-row button { font-size: 16px; padding: 12px 6px; }
+.saved-sure { display: flex; flex-direction: column; gap: 8px; text-align: center; }
+.saved .saved-yes { background: var(--danger); color: #ffffff; }
 /* Tickets: one with a number on it, never a pile. --n is the notch's size. */
 .tk { --n: 8px; display: inline-flex; align-items: center; justify-content: center; flex: none; color: #140f2e; font-weight: 700; background: radial-gradient(circle at 0 50%, transparent var(--n), #ffd166 calc(var(--n) + 0.5px)) left/51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent var(--n), #ffd166 calc(var(--n) + 0.5px)) right/51% 100% no-repeat; }
 .ts { flex: 1; display: flex; flex-direction: column; gap: clamp(10px, 2.2dvh, 20px); min-height: 0; max-height: calc(100dvh - var(--bars) - 32px); }
