@@ -24,7 +24,7 @@ import {
 import { EXTERNAL, externalEntry, parseExternalGames } from '../shared/games/external';
 import { PICK_EM, PICK_EM_COOP } from '../shared/games/pickEm';
 import { TRIVIA, TRIVIA_QUEST } from '../shared/games/trivia';
-import { MODIFIERS_SWITCH, WINDOW_MS, settle, type OwedBounty } from '../shared/tickets/modifiers';
+import { MODIFIERS_SWITCH, SHIELDS_SWITCH, WINDOW_MS, settle, type OwedBounty } from '../shared/tickets/modifiers';
 import { Payout, type Earned, type PuzzleResult } from '../shared/tickets/tickets';
 import { STANDINGS_MS } from '../shared/timing';
 import { PLAYABLE, WOOCHAWARE, findMicrogame } from '../shared/games/woochaware';
@@ -35,7 +35,7 @@ import type { GameOptions, MiniGame, RoundResult } from './games/MiniGame';
 import type { WheelKind } from '../shared/protocol';
 import { saveResults } from './saves';
 import { ledger } from './tickets/ledger';
-import { RoundModifiers, giveBackUnfinished } from './tickets/modifiers';
+import { RoundModifiers, findable, giveBackUnfinished, giveModifiers } from './tickets/modifiers';
 
 export interface SocketData {
   roomCode?: string;
@@ -832,6 +832,20 @@ export class Room {
     return this.launchGame(gameId, modeId, config.woochaDebug ? microgameId : undefined);
   }
 
+  /** Modifiers to be found in a game, when it's for tickets. */
+  private finds(): GameOptions['finds'] {
+    if (!this.modifiersOn) return undefined;
+    const { choices, def } = this.ticketsEntry()!;
+    const can = { shields: choices[SHIELDS_SWITCH] !== 'off', bounties: !!def.drawBounty?.([]) };
+    const name = (id: string) => this.players.get(id)?.name;
+    return {
+      for: (id) => (name(id) === undefined ? [] : findable(name(id)!, can)),
+      give: (id, ids) => {
+        if (name(id) !== undefined) giveModifiers(name(id)!, ids);
+      },
+    };
+  }
+
   private launchGame(
     gameId: string,
     modeId?: string,
@@ -896,7 +910,7 @@ export class Room {
         },
       },
       mode.id,
-      { puzzles: this.settings.puzzlesPerRound, microgame: microgameId, mixLists, externalGame, tickets: this.ticketsOn, ...afterRound },
+      { puzzles: this.settings.puzzlesPerRound, microgame: microgameId, mixLists, externalGame, tickets: this.ticketsOn, finds: afterRound ? undefined : this.finds(), ...afterRound },
     );
     this.game = game;
     this.broadcastState();

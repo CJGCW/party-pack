@@ -8,6 +8,7 @@ import { CLUE_CREW } from '../../shared/games/clueCrew';
 import { BLOCKBUSTERS } from '../../shared/games/blockbusters';
 import { CONCENTRATION } from '../../shared/games/concentration';
 import { EXTERNAL, MAX_EXTERNAL_GAMES, parseExternalGames } from '../../shared/games/external';
+import { NO_ROBOTS } from '../../shared/games/noRobots';
 import { TWENTY_ONE } from '../../shared/games/twentyOne';
 import { LONGEST_WORD } from '../../shared/games/longestWord';
 import { NUMBERS_GAME } from '../../shared/games/numbersGame';
@@ -94,6 +95,7 @@ import { createBlockbusters } from './games/blockbusters';
 import { createClueCrew } from './games/clueCrew';
 import { createConcentration } from './games/concentration';
 import { createExternal } from './games/external';
+import { createNoRobots } from './games/noRobots';
 import { createTwentyOne } from './games/twentyOne';
 import { createLongestWord } from './games/longestWord';
 import { createNumbersGame } from './games/numbersGame';
@@ -197,6 +199,7 @@ const CONTROLLERS: Record<string, ControllerFactory> = {
   [CLUE_CREW.id]: createClueCrew,
   [BLOCKBUSTERS.id]: createBlockbusters,
   [CONCENTRATION.id]: createConcentration,
+  [NO_ROBOTS.id]: createNoRobots,
   [TWENTY_ONE.id]: createTwentyOne,
   [RACK_ATTACK.id]: createRackAttack,
   [LONGEST_WORD.id]: createLongestWord,

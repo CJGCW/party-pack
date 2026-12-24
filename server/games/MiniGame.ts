@@ -1,5 +1,5 @@
 import type { GameInfo, PlayerInfo } from '../../shared/protocol';
-import type { OwedBounty } from '../../shared/tickets/modifiers';
+import type { ModifierId, OwedBounty } from '../../shared/tickets/modifiers';
 import type { Earned, PuzzleResult } from '../../shared/tickets/tickets';
 
 /** What a running mini game is allowed to do to its room. */
@@ -70,6 +70,8 @@ export interface GameOptions {
   externalGame?: string;
   /** Tickets are on (MiniGameDefinition.paysTickets), so games can show and play for them. */
   tickets?: boolean;
+  /** Playing for modifiers too (see shared/tickets/modifiers.ts): the ones each player could find, as they don't hold them, and handing over what they've won. */
+  finds?: { for(playerId: string): ModifierId[]; give(playerId: string, ids: ModifierId[]): void };
   /** Games played after rounds: the game just played, and what it paid everyone in tickets (whether or not they're on). */
   finished?: { name: string; earned: Earned[] };
   /** Games played after rounds: what the loser of the game just played has to do (see shared/tickets/modifiers.ts). */

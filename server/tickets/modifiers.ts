@@ -27,6 +27,16 @@ export const held = (name: string): ModifierId[] => {
   return MODIFIER_IDS.filter((id) => holding[id]);
 };
 
+/** The ones someone could win: not what they hold, nor what's turned off. */
+export const findable = (name: string, { shields, bounties }: { shields: boolean; bounties: boolean }) => {
+  const has = held(name);
+  return MODIFIER_IDS.filter((id) => !has.includes(id) && (id !== 'shield' || shields) && (id !== 'bounty' || bounties));
+};
+export const giveModifiers = (name: string, ids: ModifierId[]) =>
+  ledger.change(() => {
+    for (const id of ids) ledger.player(name).holding[id] = true;
+  });
+
 interface Here {
   id: string;
   name: string;

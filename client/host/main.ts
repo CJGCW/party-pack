@@ -4,6 +4,7 @@ import { CLUE_CREW } from '../../shared/games/clueCrew';
 import { BLOCKBUSTERS } from '../../shared/games/blockbusters';
 import { CONCENTRATION } from '../../shared/games/concentration';
 import { EXTERNAL } from '../../shared/games/external';
+import { NO_ROBOTS } from '../../shared/games/noRobots';
 import { TWENTY_ONE } from '../../shared/games/twentyOne';
 import { LONGEST_WORD } from '../../shared/games/longestWord';
 import { NUMBERS_GAME } from '../../shared/games/numbersGame';
@@ -142,6 +143,7 @@ import { SpinnerScene } from './scenes/SpinnerScene';
 import { StandingsScene } from './scenes/StandingsScene';
 import { TossUpScene } from './scenes/TossUpScene';
 import { TriviaScene } from './scenes/TriviaScene';
+import { NoRobotsScene } from './scenes/NoRobotsScene';
 import { TwentyOneScene } from './scenes/TwentyOneScene';
 import { WoochaWareScene } from './scenes/WoochaWareScene';
 import { WordleRaceScene } from './scenes/WordleRaceScene';
@@ -180,6 +182,7 @@ const GAME_SCENES: Record<string, string> = {
   [CLUE_CREW.id]: ClueCrewScene.KEY,
   [BLOCKBUSTERS.id]: BlockbustersScene.KEY,
   [CONCENTRATION.id]: ConcentrationScene.KEY,
+  [NO_ROBOTS.id]: NoRobotsScene.KEY,
   [TWENTY_ONE.id]: TwentyOneScene.KEY,
   [RACK_ATTACK.id]: RackAttackScene.KEY,
   [LONGEST_WORD.id]: LongestWordScene.KEY,
@@ -288,6 +291,7 @@ game.scene.add(PickEmCoopScene.KEY, PickEmCoopScene, false);
 game.scene.add(ClueCrewScene.KEY, ClueCrewScene, false);
 game.scene.add(BlockbustersScene.KEY, BlockbustersScene, false);
 game.scene.add(ConcentrationScene.KEY, ConcentrationScene, false);
+game.scene.add(NoRobotsScene.KEY, NoRobotsScene, false);
 game.scene.add(TwentyOneScene.KEY, TwentyOneScene, false);
 game.scene.add(RackAttackScene.KEY, RackAttackScene, false);
 game.scene.add(LongestWordScene.KEY, LongestWordScene, false);

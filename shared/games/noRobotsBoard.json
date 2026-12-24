@@ -1,0 +1,27 @@
+{
+  "spins": 5,
+  "robotsAndOut": 3,
+  "whiteShowing": 0.25,
+  "shieldOfWhite": 0.04,
+  "plainModifierPoints": 500,
+  "squares": [
+    { "col": 1, "row": 1, "faces": [{"is":"points","points":500}, {"is":"points","points":300,"spin":true}] },
+    { "col": 2, "row": 1, "faces": [{"is":"double"}, {"is":"points","points":250}] },
+    { "col": 3, "row": 1, "faces": [{"is":"points","points":750}, {"is":"robot"}] },
+    { "col": 4, "row": 1, "faces": [{"is":"robot"}, {"is":"points","points":900}] },
+    { "col": 5, "row": 1, "faces": [{"is":"points","points":300,"spin":true}, {"is":"points","points":600}] },
+    { "col": 6, "row": 1, "faces": [{"is":"points","points":1000}, {"is":"points","points":200}] },
+    { "col": 6, "row": 2, "faces": [{"is":"modifier"}, {"is":"points","points":400}] },
+    { "col": 6, "row": 3, "faces": [{"is":"robot"}, {"is":"points","points":700,"spin":true}] },
+    { "col": 6, "row": 4, "faces": [{"is":"points","points":400}, {"is":"points","points":650}] },
+    { "col": 6, "row": 5, "faces": [{"is":"sides"}, {"is":"points","points":550}] },
+    { "col": 5, "row": 5, "faces": [{"is":"points","points":600,"spin":true}, {"is":"points","points":150}] },
+    { "col": 4, "row": 5, "faces": [{"is":"points","points":800}, {"is":"robot"}] },
+    { "col": 3, "row": 5, "faces": [{"is":"points","points":5000,"jackpot":true}, {"is":"points","points":300}] },
+    { "col": 2, "row": 5, "faces": [{"is":"robot"}, {"is":"points","points":500,"spin":true}] },
+    { "col": 1, "row": 5, "faces": [{"is":"modifier"}, {"is":"points","points":650}] },
+    { "col": 1, "row": 4, "faces": [{"is":"points","points":200}, {"is":"points","points":550}] },
+    { "col": 1, "row": 3, "faces": [{"is":"points","points":400,"spin":true}, {"is":"modifier"}] },
+    { "col": 1, "row": 2, "faces": [{"is":"mystery","from":100,"to":2000,"step":100}, {"is":"points","points":450}] }
+  ]
+}

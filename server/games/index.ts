@@ -54,6 +54,7 @@ import { pickEm, pickEmCoop } from './pickEm';
 import { tossUp } from './tossUp';
 import { rackAttack } from './rackAttack';
 import { trivia, triviaQuest } from './trivia';
+import { noRobots } from './noRobots';
 import { twentyOne } from './twentyOne';
 import { woochaware } from './woochaware';
 import { wordleRace } from './wordleRace';
@@ -84,7 +85,7 @@ const SWITCHED_OFF = [copyCat];
 
 /** Every mini game in the pack. Add new games here. WoochaWare can be turned off in the config. */
 export const GAMES: MiniGameDefinition[] = [
-  wordleRace, tossUp, missingLinks, caseClosed, trivia, triviaQuest, pickEm, pickEmCoop, rackAttack, clueCrew, concentration, blockbusters, twentyOne, longestWord, numbersGame, conundrum, pegDrop, mazeRace, starSplat, caveFlyer, stacker, tileTilt, tempestRun, helixDrop, skyHop, snowChase, roadHop, poppit, unblockCar, blackout, shortFuse, detour, minesweeper, pipeFlow, lightTrails, bumpRing, hexHeat, fruitRush, tubToss, wumbleRumble, crashCourse, wrongTurn, skyJoust, keepGuard, blastGrid, tankYard, bubbleBrawl, gemRush, brickBash, castleCrush, strikeZone, curlUp, idolTower, inkRun, gizmoGoal, snatch, rockSolid, flagSignal, windUp, powerBeat, popChain, headBall, moonDrop, dodgeBox, barDash, ballCount, crowdSpot, faceFix, sketchIt, noteRush, copyCat, glideDrop, marbleRally, mazeMuncher, walkerRescue, castleSiege, twoDoors, pickyEater, seatingChart, lookalikes, roomSort, lineUp, lensLab, switchback, steppingStones,
+  wordleRace, tossUp, missingLinks, caseClosed, noRobots, trivia, triviaQuest, pickEm, pickEmCoop, rackAttack, clueCrew, concentration, blockbusters, twentyOne, longestWord, numbersGame, conundrum, pegDrop, mazeRace, starSplat, caveFlyer, stacker, tileTilt, tempestRun, helixDrop, skyHop, snowChase, roadHop, poppit, unblockCar, blackout, shortFuse, detour, minesweeper, pipeFlow, lightTrails, bumpRing, hexHeat, fruitRush, tubToss, wumbleRumble, crashCourse, wrongTurn, skyJoust, keepGuard, blastGrid, tankYard, bubbleBrawl, gemRush, brickBash, castleCrush, strikeZone, curlUp, idolTower, inkRun, gizmoGoal, snatch, rockSolid, flagSignal, windUp, powerBeat, popChain, headBall, moonDrop, dodgeBox, barDash, ballCount, crowdSpot, faceFix, sketchIt, noteRush, copyCat, glideDrop, marbleRally, mazeMuncher, walkerRescue, castleSiege, twoDoors, pickyEater, seatingChart, lookalikes, roomSort, lineUp, lensLab, switchback, steppingStones,
   ...(config.woochaware ? [woochaware] : []),
   // Machine-local add-ons, if any (see ./addons).
   ...(await loadAddOns()),

@@ -18,6 +18,7 @@
     "toss-up": { "name": "Letter Drop", "minutes": 1, "per": "puzzle", "difficulty": "medium", "rule": "own" },
     "missing-links": { "name": "Missing Links", "minutes": 2.5, "per": "puzzle", "difficulty": "medium", "rule": "own" },
     "case-closed": { "name": "Case Closed", "minutes": 6, "per": "game", "difficulty": "easy", "rule": "own" },
+    "no-robots": { "name": "No Robots!", "minutes": 2, "per": "puzzle", "difficulty": "medium", "rule": "target", "target": 4000, "unit": "points" },
     "trivia": { "name": "Trivia", "minutes": 0.6, "per": "puzzle", "difficulty": "medium", "rule": "score" },
     "trivia-quest": { "name": "Team Trivia", "minutes": 2, "per": "puzzle", "difficulty": "medium", "rule": "score" },
     "pick-em": { "name": "Pick 'Em", "minutes": 1, "per": "puzzle", "difficulty": "medium", "rule": "score" },

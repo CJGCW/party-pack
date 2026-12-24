@@ -49,6 +49,7 @@ import { SPIN_MS, TILE_MS, type NumbersHostView } from '../../../shared/games/nu
 import type { ConundrumHostView } from '../../../shared/games/conundrum';
 import type { LinksHostView } from '../../../shared/games/missingLinks';
 import { AMOUNTS as CASE_AMOUNTS, type CaseHostView } from '../../../shared/games/caseClosed';
+import type { RobotsHostView } from '../../../shared/games/noRobots';
 import type { TossUpHostView } from '../../../shared/games/tossUp';
 import type { TriviaHostView } from '../../../shared/games/trivia';
 import type { TossWorld } from '../../../shared/games/tubToss';
@@ -73,7 +74,7 @@ import { duckMusic, playMusic, setHurry, stopMusic, type Style } from './music';
 /** The tune each game has (its name makes it its own). Games not listed get 'bounce'; null is for ones that bring their own music, or want none. */
 const TUNES: Record<string, Style | null> = {
   'note-rush': null, 'power-beat': null, external: null,
-  'wordle-race': 'quiz', 'toss-up': 'quiz', trivia: 'quiz', 'trivia-quest': 'quiz', 'pick-em': 'quiz', 'pick-em-coop': 'quiz', 'rack-attack': 'quiz', 'clue-crew': 'sneaky', concentration: 'puzzle', blockbusters: 'quiz', twentyOne: 'lobby', 'longest-word': 'quiz', 'numbers-game': 'quiz', conundrum: 'quiz', 'missing-links': 'quiz', 'case-closed': 'sneaky',
+  'wordle-race': 'quiz', 'toss-up': 'quiz', trivia: 'quiz', 'trivia-quest': 'quiz', 'pick-em': 'quiz', 'pick-em-coop': 'quiz', 'rack-attack': 'quiz', 'clue-crew': 'sneaky', concentration: 'puzzle', blockbusters: 'quiz', twentyOne: 'lobby', 'longest-word': 'quiz', 'numbers-game': 'quiz', conundrum: 'quiz', 'missing-links': 'quiz', 'case-closed': 'sneaky', 'no-robots': 'chase',
   'peg-drop': 'drift', 'maze-race': 'chase', 'star-splat': 'sport', 'cave-flyer': 'arcade', stacker: 'arcade', 'tile-tilt': 'sport', 'tempest-run': 'chase', 'helix-drop': 'arcade', 'sky-hop': 'bounce', 'snow-chase': 'chase', 'road-hop': 'bounce',
   poppit: 'puzzle', 'unblock-car': 'puzzle', blackout: 'sneaky', 'short-fuse': 'battle', detour: 'chase', minesweeper: 'sneaky', 'pipe-flow': 'puzzle', 'light-trails': 'arcade', 'bump-ring': 'sport', 'hex-heat': 'battle', 'fruit-rush': 'bounce', 'tub-toss': 'sport', 'wumble-rumble': 'bounce', 'crash-course': 'chase', 'wrong-turn': 'sneaky',
   'sky-joust': 'battle', 'keep-guard': 'battle', 'blast-grid': 'battle', 'tank-yard': 'battle', 'bubble-brawl': 'bounce', 'gem-rush': 'puzzle', 'brick-bash': 'arcade', 'castle-crush': 'battle', 'strike-zone': 'sport', 'curl-up': 'lobby', 'idol-tower': 'sneaky', 'ink-run': 'puzzle', 'gizmo-goal': 'puzzle',
@@ -515,6 +516,25 @@ const GAMES: Record<string, Hear> = {
   'clue-crew': view<CrewHostView>((w, n) => {
     if (n.last && JSON.stringify(n.last) !== JSON.stringify(w.last)) sound(({ target: 'right', neutral: 'dud', trap: 'boom', stop: 'lock' } as const)[n.last.kind]);
     if (n.clue && !w.clue) sound('sparkle');
+  }),
+  // (The light ticks for itself, on the TV: see NoRobotsScene.)
+  'no-robots': view<RobotsHostView>((w, n) => {
+    if (n.phase !== w.phase || n.landings !== w.landings) {
+      const l = n.landed;
+      const up = 0.8 + Math.min(1, n.pile / 6000) * 0.6;
+      if (n.phase === 'robot') {
+        sound('buzzer');
+        sound('crunch', { after: 650 });
+      } else if (n.phase === 'sides') sound('lock');
+      else if (n.phase === 'show' && l && n.landings !== w.landings) {
+        if (l.is === 'points' && l.jackpot) sound('fanfare');
+        else if (l.is === 'modifier') sound('sparkle');
+        else if (l.is === 'double' || (l.is === 'points' && l.spin)) sound('powerup', { k: up });
+        else sound('right', { k: up });
+      } else if (n.phase === 'kept' && n.kept?.points) sound('till');
+      else if (n.phase === 'ready') sound('whoosh', { v: 0.7 });
+      else if (n.phase === 'result') sound(n.players.some((p) => p.bank) ? 'fanfare' : 'wrong');
+    }
   }),
   twentyOne: view<TwentyOneHostView>((w, n) => {
     if (n.phase === 'dealing' && w.phase !== 'dealing') for (let i = 0; i < 4; i++) sound('card', { after: i * 130 });

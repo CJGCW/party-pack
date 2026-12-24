@@ -9,7 +9,7 @@ const SOFT = '#d5cff5';
 type Thing = Phaser.GameObjects.GameObject;
 
 /** Someone's character, in a square with its top left corner at (x, y), sharp at that size. */
-export function face(scene: Phaser.Scene, room: Pick<RoomState, 'players'>, id: string, x: number, y: number, size: number) {
+export function face(scene: Phaser.Scene, room: { players: { id: string; color: string }[] }, id: string, x: number, y: number, size: number) {
   const image = scene.add.image(x, y, '__WHITE').setOrigin(0).setVisible(false);
   const seat = room.players.findIndex((p) => p.id === id);
   if (seat < 0) return image;
