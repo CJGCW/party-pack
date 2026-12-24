@@ -239,6 +239,8 @@ class ClueCrew implements MiniGame {
   private end(outcome: NonNullable<CrewHostView['outcome']>) {
     this.outcome = outcome;
     if (outcome === 'complete') for (const p of this.ctx.players()) this.award(p.id, WIN_POINTS_PER_ROUND * this.totalRounds);
+    // One long game, however many rounds it is: paid all at once.
+    this.ctx.puzzleOver?.(this.ctx.players().map((p) => ({ id: p.id, points: (this.gamePoints.get(p.id) ?? 0) / this.totalRounds })), 1);
     this.setPhase('gameEnd', ROUND_SCORES_MS, () => this.ctx.finish());
   }
 

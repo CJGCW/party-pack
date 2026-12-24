@@ -152,6 +152,7 @@ class CritterGame<Z, B extends Board> implements MiniGame {
       this.gamePoints.set(p.id, (this.gamePoints.get(p.id) ?? 0) + e.points);
       this.ctx.addScore(p.id, e.points);
     }
+    this.ctx.puzzleOver?.(this.ctx.players().map((p) => ({ id: p.id, points: this.entry(p.id).points })));
     const isLast = this.puzzleIndex >= this.totalPuzzles - 1;
     this.setPhase('reveal', REVEAL_MS, () => {
       if (!isLast) this.startPuzzle(this.puzzleIndex + 1);

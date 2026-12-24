@@ -32,6 +32,14 @@ export function handPoints(total: number, best: number) {
   return total === best ? PUZZLE_POINTS : total * POINTS_PER_PIP;
 }
 
+/** Tickets: the hand's closest takes it, with a bit more for exactly 21. A tie splits it, unless they all have 21: then all get it. */
+export function handShares(totals: number[]) {
+  const best = Math.max(0, ...totals.filter((t) => t <= TARGET));
+  const winners = totals.filter((t) => t === best).length;
+  if (best === TARGET && winners === totals.length) return totals.map(() => 1);
+  return totals.map((t) => (best > 0 && t === best ? (best === TARGET ? 1.15 : 1) / winners : 0));
+}
+
 interface Seat {
   id: string;
   hole: string;
@@ -137,6 +145,8 @@ class TwentyOne implements MiniGame {
         this.gamePoints.set(seat.id, (this.gamePoints.get(seat.id) ?? 0) + seat.handPoints);
       }
     });
+    const shares = handShares(totals);
+    this.ctx.puzzleOver?.(this.seats.map((seat, i) => ({ id: seat.id, share: shares[i], did: { amount: seat.winner ? 1 : 0, of: 'hands won' } })));
     const isLast = this.hand >= this.totalHands;
     this.setPhase('handEnd', HAND_END_MS, () => {
       if (!isLast) this.startHand(this.hand + 1);

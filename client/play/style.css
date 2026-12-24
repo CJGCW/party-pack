@@ -974,6 +974,37 @@ body.gave-up #app { opacity: 0.4; pointer-events: none; filter: grayscale(0.5); 
 .ext-players { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; }
 .ext-player { font-size: 20px; padding: 18px 8px; background: var(--panel-light); border: 3px solid transparent; color: var(--color); }
 .ext-player.on { background: var(--color); border-color: #ffffff; color: var(--bg); }
+/* Tickets: one with a number on it, never a pile. --n is the notch's size. */
+.tk { --n: 8px; display: inline-flex; align-items: center; justify-content: center; flex: none; color: #140f2e; font-weight: 700; background: radial-gradient(circle at 0 50%, transparent var(--n), #ffd166 calc(var(--n) + 0.5px)) left/51% 100% no-repeat, radial-gradient(circle at 100% 50%, transparent var(--n), #ffd166 calc(var(--n) + 0.5px)) right/51% 100% no-repeat; }
+.ts { flex: 1; display: flex; flex-direction: column; gap: clamp(10px, 2.2dvh, 20px); min-height: 0; max-height: calc(100dvh - var(--bars) - 32px); }
+.ts[hidden] { display: none; }
+.ts button { box-shadow: none; }
+.ts-played { text-align: center; font-size: clamp(16px, 2.4dvh, 20px); font-weight: 500; color: #d5cff5; }
+.ts-title { margin: 0; font-size: clamp(26px, 4dvh, 34px); line-height: 1.1; color: var(--text); text-shadow: none; letter-spacing: 0; }
+.ts-tabs { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; padding: 5px; border-radius: 16px; background: #1d174a; }
+.ts-tabs button { height: 48px; padding: 0; border-radius: 12px; font-size: 20px; font-weight: 600; background: transparent; color: #ffffff; }
+.ts-tabs button[aria-pressed='true'] { background: #ffd166; color: #140f2e; }
+.ts-people { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: clamp(8px, 2dvh, 20px); }
+.ts-person { flex: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: clamp(8px, 1.6dvh, 14px) 12px; padding: clamp(10px, 2dvh, 18px); border-radius: 24px; background: #2c2366; position: relative; }
+.ts-person img { position: absolute; left: clamp(10px, 2dvh, 18px); top: clamp(10px, 2dvh, 18px); width: clamp(52px, 8.5dvh, 72px); height: clamp(52px, 8.5dvh, 72px); }
+.ts-name { grid-column: 1 / 3; min-height: clamp(52px, 8.5dvh, 72px); display: flex; align-items: center; padding: 0 136px 0 calc(clamp(52px, 8.5dvh, 72px) + 12px); font-size: clamp(20px, 3.3dvh, 28px); font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.ts-person .tk { position: absolute; right: clamp(10px, 2dvh, 18px); top: calc(clamp(10px, 2dvh, 18px) + (clamp(52px, 8.5dvh, 72px) - 60px) / 2); width: 124px; height: 60px; font-size: 38px; }
+.ts-person button { height: clamp(48px, 7dvh, 60px); padding: 0; border-radius: 16px; background: #4a3fa0; color: #ffffff; font-size: 26px; font-weight: 700; }
+/* More than two: a line each. */
+.ts-people.many { gap: 8px; }
+.many .ts-person { display: flex; gap: 8px; padding: 8px; border-radius: 18px; }
+.many .ts-person img { position: static; width: 44px; height: 44px; flex: none; }
+.many .ts-name { flex: 1; min-width: 0; min-height: 0; padding: 0; font-size: 18px; order: 1; }
+.many .ts-person img { order: 0; }
+.many .ts-less { order: 2; }
+.many .ts-person .tk { --n: 5px; order: 3; position: static; width: 62px; height: 40px; font-size: 24px; }
+.many .ts-more { order: 4; }
+.many .ts-person button { width: 50px; height: 48px; border-radius: 14px; font-size: 20px; flex: none; }
+.ts-left { text-align: center; font-size: clamp(18px, 2.6dvh, 22px); color: #6ee7b7; }
+.ts-left.over { color: #ffd166; }
+.ts .ts-give { flex: none; height: clamp(58px, 8.5dvh, 72px); padding: 0; border-radius: 20px; background: #6ee7b7; color: #140f2e; font-size: 25px; font-weight: 700; }
+.ts-give:disabled { opacity: 0.4; }
+.ts .ts-back { flex: none; padding: 6px; background: none; color: #d5cff5; font-size: 17px; }
 .ext-outcomes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; width: 100%; }
 .ext-outcome { font-size: 17px; padding: 16px 4px; background: var(--panel-light); }
 

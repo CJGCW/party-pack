@@ -34,6 +34,9 @@ export interface Player {
 
 export const newPlayer = (seed: number, round: number): Player => ({ chart: chartFor(seed, round), hit: new Set(), points: 0, combo: 0, best: 0, judged: null, judgedLane: 0, judgedId: 0 });
 
+/** A combo of 10 or more adds a little to every hit. */
+const comboPoints = (combo: number) => Math.min(20, Math.floor(combo / 10) * 5);
+
 /** Judges a tap on `lane`, `t` ms after the epoch: the nearest note not yet hit in that lane, if near enough. */
 export function tapNote(p: Player, lane: number, t: number): Hit {
   p.judgedId++;
@@ -54,8 +57,7 @@ export function tapNote(p: Player, lane: number, t: number): Hit {
   const kind: Hit = off <= PERFECT_MS ? 'perfect' : off <= GOOD_MS ? 'good' : 'ok';
   p.combo++;
   p.best = Math.max(p.best, p.combo);
-  // A combo of 10 or more adds a little to every hit.
-  p.points += HIT_POINTS[kind as 'perfect'] + Math.min(20, Math.floor(p.combo / 10) * 5);
+  p.points += HIT_POINTS[kind as 'perfect'] + comboPoints(p.combo);
   return (p.judged = kind);
 }
 
@@ -63,6 +65,13 @@ export function tapNote(p: Player, lane: number, t: number): Hit {
 export function passNotes(p: Player, t: number) {
   if (p.chart.some((n, i) => !p.hit.has(i) && n.at < t - OK_MS && n.at >= t - OK_MS - 200)) p.combo = 0;
 }
+
+/** What a chart's worth with every note hit perfectly, combo and all. */
+export const perfectSong = (notes: number) => {
+  let points = 0;
+  for (let combo = 1; combo <= notes; combo++) points += HIT_POINTS.perfect + comboPoints(combo);
+  return points;
+};
 
 class NoteRush extends BoardsGame<Player, NoteState, NotePlayerState, NoteRound> {
   private round: NoteRound = { epoch: 0, round: 0 };
@@ -100,6 +109,11 @@ class NoteRush extends BoardsGame<Player, NoteState, NotePlayerState, NoteRound>
 
   protected boardScore(p: Player) {
     return p.points;
+  }
+
+  /** Tickets go by how much of a perfect song it was. */
+  protected ticketResult(p: Player) {
+    return { score: p.points / Math.max(1, perfectSong(p.chart.length)), did: { amount: p.points, of: 'points' } };
   }
 
   protected hostState(p: Player): NoteState {

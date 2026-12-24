@@ -109,6 +109,10 @@ export class MineTurns implements MiniGame {
       this.gamePoints.set(id, (this.gamePoints.get(id) ?? 0) + points);
       if (points) this.ctx.addScore(id, points);
     }
+    // Tickets go by an even split of the mines, and a quarter more.
+    this.ctx.puzzleOver?.(
+      this.seats.map((id) => ({ id, share: Math.min(1, this.foundBy(id) / ((1.25 * TURN_MINES) / this.seats.length)), did: { amount: this.foundBy(id), of: 'mines' } })),
+    );
     const isLast = this.puzzleIndex >= this.totalPuzzles - 1;
     this.setPhase('result', PUZZLE_RESULT_MS, () => {
       if (!isLast) return this.startRound(this.puzzleIndex + 1);

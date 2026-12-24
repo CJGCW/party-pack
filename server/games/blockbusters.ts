@@ -13,6 +13,7 @@ import {
 } from '../../shared/games/blockbusters';
 import { TRIVIA } from '../../shared/games/trivia';
 import type { GameInfo } from '../../shared/protocol';
+import { potOf } from '../../shared/tickets/tickets';
 import { ROUND_SCORES_MS } from '../../shared/timing';
 import { config } from '../config';
 import type { GameContext, MiniGame, MiniGameDefinition } from './MiniGame';
@@ -37,6 +38,8 @@ const QUESTIONS_PER_HEX = 2;
  */
 const CORRECT_POINTS = 100;
 const WIN_POINTS = 500;
+/** Tickets for everyone on the team for each game it wins: two win the match, and the whole pot. */
+const WIN_TICKETS = potOf(BLOCKBUSTERS.id).tickets! / 2;
 
 const other = (team: Team): Team => (team === 'red' ? 'white' : 'red');
 
@@ -361,6 +364,8 @@ class Blockbusters implements MiniGame {
       // The losers start the next board.
       this.control = other(winner);
     }
+    // Tickets are for games won, the same for the whole team.
+    this.ctx.puzzleOver?.([...this.teams].map(([id, team]) => ({ id, share: 0, tickets: team === winner ? WIN_TICKETS : 0, did: { amount: team === winner ? 1 : 0, of: 'games won' } })));
     const isLast = this.board >= this.totalBoards;
     this.setPhase('boardEnd', BOARD_END_MS, () => {
       if (!isLast) this.startBoard(this.board + 1);

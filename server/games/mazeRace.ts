@@ -150,6 +150,7 @@ class MazeRace implements MiniGame {
       this.gamePoints.set(p.id, (this.gamePoints.get(p.id) ?? 0) + r.points);
       this.ctx.addScore(p.id, r.points);
     }
+    this.ctx.puzzleOver?.(this.ctx.players().map((p) => ({ id: p.id, points: this.runner(p.id).points })));
     const isLast = this.puzzleIndex >= this.totalPuzzles - 1;
     this.setPhase('reveal', REVEAL_MS, () => {
       if (!isLast) this.startPuzzle(this.puzzleIndex + 1);

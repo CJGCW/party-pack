@@ -19,6 +19,9 @@ import type { SteerInput } from '../../shared/games/tempestRun';
 import { BoardsGame } from './boards';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
 
+/** Tickets for every checkpoint passed, however many. */
+const CHECKPOINT_TICKETS = 15;
+
 const wrap = (r: number) => Math.atan2(Math.sin(r), Math.cos(r));
 
 export interface Tower {
@@ -100,6 +103,11 @@ class HelixDrop extends BoardsGame<Tower, HelixBoardState, HelixPlayerState> {
 
   protected boardScore(t: Tower) {
     return t.deepest;
+  }
+
+  protected ticketResult(t: Tower) {
+    const checkpoints = Math.floor(t.deepest / CHECKPOINT_EVERY);
+    return { share: 0, tickets: checkpoints * CHECKPOINT_TICKETS, did: { amount: checkpoints, of: 'checkpoints' } };
   }
 
   protected hostState(t: Tower): HelixBoardState {

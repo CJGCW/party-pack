@@ -129,6 +129,7 @@ export class CopyCat implements MiniGame {
       this.gamePoints.set(p.id, (this.gamePoints.get(p.id) ?? 0) + points);
       this.ctx.addScore(p.id, points);
     }
+    this.ctx.puzzleOver?.(this.ctx.players().map((p) => ({ id: p.id, points: this.points.get(p.id) ?? 0 })));
     const isLast = this.puzzleIndex >= this.totalPuzzles - 1;
     this.setPhase('result', PUZZLE_RESULT_MS, () => {
       if (!isLast) return this.startPuzzle(this.puzzleIndex + 1);

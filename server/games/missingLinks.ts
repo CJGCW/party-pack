@@ -37,6 +37,9 @@ export function isRightWord(text: string, word: string): boolean {
   return !isWord(typed) && matchAnswer(typed, [[word]]) === 0;
 }
 
+/** The words a team needs from a chain for all of its tickets. */
+const TICKET_WORDS = 3;
+
 class MissingLinks implements MiniGame {
   private phase: LinksPhase = 'pick';
   private chainNumber = 0;
@@ -188,6 +191,13 @@ class MissingLinks implements MiniGame {
     this.current = null;
     if (this.winner !== 'tie') this.award(this.winner, CHAIN_POINTS);
     else if (pink > 0) for (const team of ['pink', 'blue'] as const) this.award(team, CHAIN_POINTS / 2);
+    // Tickets are for the team's words (not for winning the chain): three pay in full.
+    this.ctx.puzzleOver?.(
+      [...this.teams].map(([id, team]) => {
+        const words = this.by.filter((by) => by === team).length;
+        return { id, share: Math.min(1, words / TICKET_WORDS), did: { amount: words, of: 'words' } };
+      }),
+    );
     this.setPhase('chainEnd', CHAIN_END_MS, () => {
       if (this.chainNumber < this.totalChains) this.startChain(this.chainNumber + 1);
       else if (this.totalChains === 1) this.ctx.finish();

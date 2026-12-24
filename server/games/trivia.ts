@@ -141,7 +141,7 @@ class Trivia implements MiniGame {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
     const list = embeddedList(
-      { ...this.ctx, addScore: (id, points) => this.award(id, points), finish: () => this.listFinished(list) },
+      { ...this.listContext, addScore: (id, points) => this.award(id, points), finish: () => this.listFinished(list) },
       this.bankId,
       this.isTeam,
       this.listHeading(),
@@ -155,6 +155,11 @@ class Trivia implements MiniGame {
     list.game.dispose();
     this.list = null;
     this.afterList(list.found());
+  }
+
+  /** What a mixed-in list plays in. */
+  protected get listContext(): GameContext {
+    return this.ctx;
   }
 
   /** Shown on a mixed-in list in place of "List 1 of 1". */
@@ -220,6 +225,7 @@ class Trivia implements MiniGame {
       this.lastPoints.set(playerId, points);
       this.award(playerId, points);
     }
+    this.ctx.puzzleOver?.(this.ctx.players().map((p) => ({ id: p.id, points: this.lastPoints.get(p.id) ?? 0 })));
   }
 
   /** After the reveal: the next question, or the end of the game. */
@@ -351,9 +357,21 @@ class TeamTrivia extends Trivia {
   private outcome: TeamState['outcome'] = null;
   private clearedNow = false;
   private correctNow = 0;
+  /** Each player's points for this stage, for tickets. */
+  private stagePoints = new Map<string, number>();
 
   constructor(ctx: GameContext, bankId: string, private readonly stageCount: number, mixLists = false) {
     super(ctx, bankId, 0, mixLists);
+  }
+
+  /** Tickets are for whole stages, so a mixed-in list isn't a puzzle of its own. */
+  protected get listContext(): GameContext {
+    return { ...this.ctx, puzzleOver: undefined };
+  }
+
+  protected award(playerId: string, points: number) {
+    this.stagePoints.set(playerId, (this.stagePoints.get(playerId) ?? 0) + points);
+    super.award(playerId, points);
   }
 
   protected get isTeam() {
@@ -430,6 +448,9 @@ class TeamTrivia extends Trivia {
       const stalled = this.questionsOnStage >= needed + STAGE_PATIENCE;
       if (stillIn.length === 0 || stalled) this.outcome = 'failed';
     }
+    if (!this.clearedNow && !this.outcome) return;
+    this.ctx.puzzleOver?.(everyone.map((p) => ({ id: p.id, points: this.stagePoints.get(p.id) ?? 0 })));
+    this.stagePoints.clear();
   }
 
   protected afterReveal() {

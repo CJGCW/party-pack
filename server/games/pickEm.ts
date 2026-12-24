@@ -255,6 +255,7 @@ class PickEm implements MiniGame {
       this.gamePoints.set(p.id, (this.gamePoints.get(p.id) ?? 0) + result.points);
       this.ctx.addScore(p.id, result.points);
     }
+    this.ctx.puzzleOver?.(this.ctx.players().map((p) => ({ id: p.id, points: this.results.get(p.id)?.points ?? 0 })));
     const isLast = this.questionIndex >= this.totalQuestions - 1;
     this.setPhase('reveal', PUZZLE_RESULT_MS, () => {
       if (!isLast) this.startQuestion(this.questionIndex + 1);
@@ -538,6 +539,8 @@ class PickEmCoop implements MiniGame {
     this.cleared = this.foundBy.size === this.total;
     // Clearing makes it up to the full 1,000.
     if (this.cleared) for (const p of this.ctx.players()) this.award(p.id, PUZZLE_POINTS - this.findPoints * this.total);
+    const points = this.cleared ? PUZZLE_POINTS : this.findPoints * this.foundBy.size;
+    this.ctx.puzzleOver?.(this.ctx.players().map((p) => ({ id: p.id, points })));
     const isLast = this.questionIndex >= this.totalQuestions - 1;
     this.setPhase('reveal', PUZZLE_RESULT_MS, () => {
       if (!isLast) this.startQuestion(this.questionIndex + 1);

@@ -193,6 +193,7 @@ class WoochaWare implements MiniGame {
       this.gamePoints.set(p.id, (this.gamePoints.get(p.id) ?? 0) + s.points);
       this.ctx.addScore(p.id, s.points);
     }
+    this.ctx.puzzleOver?.(this.ctx.players().map((p) => ({ id: p.id, points: this.standing(p.id).points })));
     this.setPhase('stageEnd', PUZZLE_RESULT_MS, () => {
       if (this.stage < this.totalStages) {
         this.stage++;

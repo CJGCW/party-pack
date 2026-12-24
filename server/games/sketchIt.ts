@@ -170,6 +170,14 @@ export class SketchIt implements MiniGame {
       this.gamePoints.set(p.id, (this.gamePoints.get(p.id) ?? 0) + points);
       this.ctx.addScore(p.id, points);
     }
+    // Tickets go by how much of all they could have had, guessing and drawing, they got.
+    const most = (id: string) => this.order.reduce((sum, artist) => sum + (artist === id ? ARTIST_MAX : GUESS_BASE + GUESS_SPEED), 0);
+    this.ctx.puzzleOver?.(
+      this.ctx.players().map((p) => {
+        const got = this.roundPoints.get(p.id) ?? 0;
+        return { id: p.id, score: got / Math.max(1, most(p.id)), did: { amount: got, of: 'points' } };
+      }),
+    );
     this.phase = 'result';
     const isLast = this.puzzleIndex >= this.totalPuzzles - 1;
     this.after(PUZZLE_RESULT_MS, () => {

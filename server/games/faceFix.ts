@@ -1,4 +1,5 @@
 import { FACE_FIX, FACES, FIX_MS, PASS, REVEAL_MS, matchScore, plainFace, readFace, targetFor, type Face, type FixAim, type FixBoardState, type FixInput, type FixPlayerState } from '../../shared/games/faceFix';
+import { potOf } from '../../shared/tickets/tickets';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
 import { VolleyGame } from './volleys';
 
@@ -6,6 +7,8 @@ export interface Fixer {
   points: number;
   face: Face | null;
   match: number | null;
+  /** A face this round came out exactly right. */
+  perfect: boolean;
 }
 
 class FaceFix extends VolleyGame<Fixer, FixBoardState, FixPlayerState, FixAim, { face: number }> {
@@ -14,7 +17,7 @@ class FaceFix extends VolleyGame<Fixer, FixBoardState, FixPlayerState, FixAim, {
   }
 
   protected newBoard(): Fixer {
-    return { points: 0, face: null, match: null };
+    return { points: 0, face: null, match: null, perfect: false };
   }
 
   protected beforeVolley(f: Fixer) {
@@ -39,12 +42,18 @@ class FaceFix extends VolleyGame<Fixer, FixBoardState, FixPlayerState, FixAim, {
       board.match = matchScore(board.face, target);
       // Not close enough doesn't count.
       if (board.match >= PASS) board.points += board.match;
+      if (board.match >= 100) board.perfect = true;
     }
     return REVEAL_MS;
   }
 
   protected boardScore(f: Fixer) {
     return f.points;
+  }
+
+  /** A perfect face is a little extra, once a round. */
+  protected ticketResult(f: Fixer) {
+    return f.perfect ? { tickets: potOf(FACE_FIX.id).perfectBonus } : {};
   }
 
   protected hostState(f: Fixer, aim: FixAim): FixBoardState {

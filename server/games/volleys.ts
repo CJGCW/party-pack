@@ -1,6 +1,7 @@
 import { bestPoints } from '../../shared/boards';
 import { PUZZLE_RESULT_MS, ROUND_SCORES_MS } from '../../shared/timing';
 import type { VolleyBoardView, VolleyHostView, VolleyPhase, VolleyPlayerView } from '../../shared/volleys';
+import type { PuzzleResult } from '../../shared/tickets/tickets';
 import type { GameContext, MiniGame } from './MiniGame';
 
 /** At the result, a little longer than other games: there's a board each to look at. */
@@ -63,6 +64,10 @@ export abstract class VolleyGame<B, S, P, A, R = null> implements MiniGame {
   /** Works out every board's shot (players who didn't fire shoot from where they were aiming). Returns how long the TV takes to play them back (ms). */
   protected abstract shoot(shots: { board: B; aim: A }[]): number;
   protected abstract boardScore(board: B): number;
+  /** What tickets go by, where it isn't just the score (see shared/tickets). */
+  protected ticketResult(_board: B): Partial<PuzzleResult> {
+    return {};
+  }
   /** Whether a board takes a shot this volley (e.g. not the second ball of a frame after a strike). */
   protected shoots(_board: B): boolean {
     return true;
@@ -169,6 +174,9 @@ export abstract class VolleyGame<B, S, P, A, R = null> implements MiniGame {
       this.gamePoints.set(id, (this.gamePoints.get(id) ?? 0) + e.points);
       this.ctx.addScore(id, e.points);
     }
+    this.ctx.puzzleOver?.(
+      entries.map(([id, e]) => ({ id, points: e.points, score: scores.get(id)!, won: e.place === 1 && e.points > 0, ...this.ticketResult(e.board) })),
+    );
     const isLast = this.puzzleIndex >= this.totalPuzzles - 1;
     this.setPhase('result', RESULT_MS, () => {
       if (!isLast) this.startRound(this.puzzleIndex + 1);

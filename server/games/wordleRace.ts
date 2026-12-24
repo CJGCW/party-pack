@@ -86,6 +86,7 @@ class WordleRace implements MiniGame {
 
   /** Every word ends with the same reveal; after the last one come the round scores. */
   private endRound() {
+    this.ctx.puzzleOver?.([...this.progress].map(([id, p]) => ({ id, points: p.roundPoints })));
     const isLast = this.round >= this.totalWords;
     this.setPhase('roundEnd', PUZZLE_RESULT_MS, () => {
       if (!isLast) this.startRound(this.round + 1);

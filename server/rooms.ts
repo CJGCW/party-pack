@@ -24,6 +24,7 @@ import {
 import { EXTERNAL, externalEntry, parseExternalGames } from '../shared/games/external';
 import { PICK_EM, PICK_EM_COOP } from '../shared/games/pickEm';
 import { TRIVIA, TRIVIA_QUEST } from '../shared/games/trivia';
+import { Payout, type PuzzleResult } from '../shared/tickets/tickets';
 import { STANDINGS_MS } from '../shared/timing';
 import { PLAYABLE, WOOCHAWARE, findMicrogame } from '../shared/games/woochaware';
 import { config, configuredExternalGames } from './config';
@@ -31,6 +32,7 @@ import { removeFlag, saveFlag, type FlagRecord } from './flags';
 import { GAMES, findGame } from './games';
 import type { GameOptions, MiniGame, RoundResult } from './games/MiniGame';
 import type { WheelKind } from '../shared/protocol';
+import { saveResults } from './saves';
 
 export interface SocketData {
   roomCode?: string;
@@ -196,6 +198,8 @@ export class Room {
   private held: (() => void) | null = null;
   /** Scores when the current game started, so standings can show what changed. */
   private roundStartScores: Record<string, number> = {};
+  /** What the round's game pays in tickets (worked out in every style, for the results file), and who's been here for any of it. */
+  private payout: { game: string; mode: string; sums: Payout; here: Set<string>; since: number } | null = null;
   /** The round's winners and losers as the game said them (GameContext.setRoundResult), over the points. */
   private resultSaid: RoundResult | null = null;
   private phaseTimer: NodeJS.Timeout | null = null;
@@ -312,6 +316,7 @@ export class Room {
     }
     player.socketId = socket.id;
     player.connected = true;
+    this.payout?.here.add(player.id);
     socket.join(this.playerChannel);
     socket.data = { roomCode: this.code, role: 'player', playerId: player.id };
     this.assignVip();
@@ -583,7 +588,7 @@ export class Room {
     modeId?: string,
     microgameId?: string,
     mixLists = false,
-    afterRound?: Pick<GameOptions, 'choices' | 'roundResult' | 'calls'>,
+    afterRound?: Pick<GameOptions, 'choices' | 'roundResult' | 'calls' | 'finished'>,
     externalGame?: string,
   ): string | null {
     const def = findGame(gameId);
@@ -601,6 +606,13 @@ export class Room {
     if (!afterRound) {
       this.roundStartScores = Object.fromEntries([...this.players.values()].map((p) => [p.id, p.score]));
       this.resultSaid = null;
+      this.payout = {
+        game: externalGame ?? def.info.name,
+        mode: mode.id,
+        sums: new Payout(gameId, mode.id, this.settings.puzzlesPerRound),
+        here: new Set([...this.players.values()].filter((p) => p.connected).map((p) => p.id)),
+        since: Date.now(),
+      };
     }
     const game = def.create(
       {
@@ -625,6 +637,9 @@ export class Room {
         setRoundResult: (result) => {
           if (this.game === game && !afterRound) this.resultSaid = { winners: [...result.winners], losers: [...result.losers] };
         },
+        puzzleOver: (results, parts) => {
+          if (this.game === game && !afterRound) this.puzzleOver(results, parts);
+        },
         showingQuestion: (question) => {
           if (this.game !== game) return;
           const id = `${this.code}-${Date.now().toString(36)}-${this.nextFlagKey++}`;
@@ -632,12 +647,42 @@ export class Room {
         },
       },
       mode.id,
-      { puzzles: this.settings.puzzlesPerRound, microgame: microgameId, mixLists, externalGame, ...afterRound },
+      { puzzles: this.settings.puzzlesPerRound, microgame: microgameId, mixLists, externalGame, tickets: this.ticketsOn, ...afterRound },
     );
     this.game = game;
     this.broadcastState();
     game.start();
     return null;
+  }
+
+  /** Whether games are paying tickets: there's a session on, and the after-round game that's on takes them. */
+  private get ticketsOn() {
+    const entry = this.session && WHEEL_ENTRIES.find((e) => e.afterRounds && this.settings.enabled.includes(e.id));
+    return !!entry && !!findGame(entry.gameId)?.paysTickets?.(this.settings.choices[entry.id]);
+  }
+
+  /** A puzzle's over: works out what it pays everyone who's been here for it, and keeps a line for each. */
+  private puzzleOver(results: PuzzleResult[], parts?: number) {
+    const payout = this.payout;
+    if (!payout) return;
+    const now = Date.now();
+    const pays = payout.sums.add(
+      results.filter((r) => payout.here.has(r.id)),
+      parts,
+    );
+    saveResults(
+      pays.map(({ id, raw, share, tickets }) => ({
+        date: new Date(now).toISOString(),
+        game: payout.game,
+        mode: payout.mode,
+        player: this.players.get(id)?.name ?? '?',
+        raw,
+        share,
+        tickets,
+        seconds: Math.round((now - payout.since) / 1000),
+      })),
+    );
+    payout.since = now;
   }
 
   private gameFinished() {
@@ -658,12 +703,13 @@ export class Room {
     const entry = WHEEL_ENTRIES.find((e) => e.afterRounds && this.settings.enabled.includes(e.id));
     if (!entry) return false;
     const def = findGame(entry.gameId)!;
-    // A callable one is only played when someone called it this round.
-    if (def.info.calls && !this.roundCalls.length) return false;
+    // A callable one is only played when someone called it this round (or it's where tickets are spent: that's every round).
+    if (def.info.calls && !this.roundCalls.length && !this.ticketsOn) return false;
     const options = {
       puzzles: this.settings.puzzlesPerRound,
       choices: this.settings.choices[entry.id],
       roundResult: this.roundResult(),
+      finished: { name: this.payout?.game ?? '', earned: this.payout?.sums.totals() ?? [] },
       ...(def.info.calls ? { calls: this.roundCalls } : {}),
     };
     if (def.skipAfterRound?.(options)) return false;

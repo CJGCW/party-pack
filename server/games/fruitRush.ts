@@ -18,6 +18,7 @@ import {
   type FruitWorld,
 } from '../../shared/games/fruitRush';
 import type { TiltInput } from '../../shared/games/tileTilt';
+import { potOf } from '../../shared/tickets/tickets';
 import { ArenaGame } from './arena';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
 import { seededRandom } from './random';
@@ -52,6 +53,9 @@ export interface Yard {
   nextDropAt: number;
   dropped: number;
 }
+
+/** Everything that's fallen so far, in points. */
+export const fruitPoints = (dropped: number) => dropped + Math.floor(dropped / GOLD_EVERY) * (GOLD_POINTS - 1);
 
 export function newYard(seed: number, playerIds: string[]): Yard {
   const n = playerIds.length;
@@ -162,6 +166,13 @@ class FruitRush extends ArenaGame<Yard, FruitWorld, { score: number }> {
 
   protected score(y: Yard, playerId: string) {
     return y.pickers.find((p) => p.playerId === playerId)?.score ?? 0;
+  }
+
+  /** Tickets go by an even split of all the fruit there was, and a bit (alone, the whole lot). */
+  protected ticketResult(y: Yard, playerId: string) {
+    const got = this.score(y, playerId);
+    const target = (fruitPoints(y.dropped) / y.pickers.length) * (y.pickers.length > 1 ? potOf(FRUIT_RUSH.id).target! : 1);
+    return { share: target ? Math.min(1, got / target) : 0, did: { amount: got, of: 'points' } };
   }
 
   protected hostState(y: Yard): FruitWorld {

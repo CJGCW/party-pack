@@ -309,6 +309,7 @@ export class CastleSiege implements MiniGame {
       this.gamePoints.set(id, (this.gamePoints.get(id) ?? 0) + points);
       if (points) this.ctx.addScore(id, points);
     }
+    this.ctx.puzzleOver?.([...this.lords].map(([id, l]) => ({ id, won: !l.out })));
     const isLast = this.puzzleIndex >= this.totalPuzzles - 1;
     this.setPhase('result', PUZZLE_RESULT_MS, () => {
       if (!isLast) return this.startPuzzle(this.puzzleIndex + 1);

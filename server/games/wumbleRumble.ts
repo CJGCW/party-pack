@@ -278,6 +278,10 @@ class WumbleRumbleGame extends ArenaGame<Table, RumbleWorld, RumblePlayerState> 
     return side < 0 ? 0 : BALLS - ballsAt(t, side);
   }
 
+  protected get ticketParts() {
+    return this.totalPuzzles;
+  }
+
   private fighter(f: Fighter): FighterView {
     const ms = this.roundMs();
     // Before the first tick of a round nobody's doing anything.

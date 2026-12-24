@@ -2,6 +2,7 @@ import type { ArenaEntry, ArenaHostView, ArenaPhase, ArenaPlayerView, ArenaScori
 import { bestPoints, survivalPoints } from '../../shared/boards';
 import { PUZZLE_RESULT_MS, ROUND_SCORES_MS } from '../../shared/timing';
 import { READY_MS } from './boards';
+import type { PuzzleResult } from '../../shared/tickets/tickets';
 import type { GameContext, MiniGame } from './MiniGame';
 
 const RESULT_MS = PUZZLE_RESULT_MS + 2_000;
@@ -61,6 +62,15 @@ export abstract class ArenaGame<W, S, P> implements MiniGame {
   /** A player's score, for 'best' scoring (and shown on the TV). */
   protected score(_world: W, _playerId: string): number {
     return 0;
+  }
+
+  /** What tickets go by, where it isn't just the score, points or time (see shared/tickets). */
+  protected ticketResult(_world: W, _playerId: string): Partial<PuzzleResult> {
+    return {};
+  }
+  /** Rounds to a game, for tickets, if it isn't the lobby's number of puzzles. */
+  protected get ticketParts(): number | undefined {
+    return undefined;
   }
 
   start() {
@@ -124,6 +134,7 @@ export abstract class ArenaGame<W, S, P> implements MiniGame {
 
   private endRound() {
     if (this.phase !== 'play') return;
+    const playedMs = this.roundMs();
     if (this.ticker) clearInterval(this.ticker);
     this.ticker = null;
     const entries = [...this.entries.entries()];
@@ -146,6 +157,18 @@ export abstract class ArenaGame<W, S, P> implements MiniGame {
       this.gamePoints.set(playerId, (this.gamePoints.get(playerId) ?? 0) + e.points);
       this.ctx.addScore(playerId, e.points);
     }
+    const survival = this.options.scoring === 'survival';
+    this.ctx.puzzleOver?.(
+      entries.map(([id, e]) => ({
+        id,
+        points: e.points,
+        score: this.score(this.world, id),
+        ...(survival && { lastedMs: e.endedAtMs ?? playedMs, stillIn: e.endedAtMs === null }),
+        won: e.place === 1 && (survival || e.points > 0),
+        ...this.ticketResult(this.world, id),
+      })),
+      this.ticketParts,
+    );
     const isLast = this.puzzleIndex >= this.totalPuzzles - 1;
     this.setPhase('result', RESULT_MS, () => {
       if (!isLast) this.startRound(this.puzzleIndex + 1);

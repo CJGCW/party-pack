@@ -215,6 +215,11 @@ class WalkerRescue extends BoardsGame<Rescue, RescueState, RescueState> {
     return r.saved * SAVE_POINTS + (r.finishedAt !== null && r.saved > 0 ? Math.round((ROUND_MS - r.finishedAt) / 1000) : 0);
   }
 
+  /** Tickets are for walkers saved, not the time. */
+  protected ticketResult(r: Rescue) {
+    return { score: r.saved, did: { amount: r.saved, of: 'walkers saved' } };
+  }
+
   protected hostState(r: Rescue): RescueState {
     return {
       level: r.level,

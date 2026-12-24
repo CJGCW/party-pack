@@ -142,6 +142,7 @@ class StarSplat implements MiniGame {
       this.gamePoints.set(p.id, (this.gamePoints.get(p.id) ?? 0) + t.points);
       this.ctx.addScore(p.id, t.points);
     }
+    this.ctx.puzzleOver?.(this.ctx.players().map((p) => ({ id: p.id, points: this.thrower(p.id).points })));
     const isLast = this.puzzleIndex >= this.totalPuzzles - 1;
     this.setPhase('reveal', REVEAL_MS, () => {
       if (!isLast) this.startWall(this.puzzleIndex + 1);

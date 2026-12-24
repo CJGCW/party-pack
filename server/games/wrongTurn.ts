@@ -156,6 +156,10 @@ class WrongTurnGame extends ArenaGame<Race, TurnWorld, TurnPlayerState> {
     return Math.round(WAY_WORTH + (100 - WAY_WORTH) * Math.max(0, 1 - r.outMs / ROUND_MS));
   }
 
+  protected get ticketParts() {
+    return this.totalPuzzles;
+  }
+
   private doing(race: Race, r: Runner): Doing {
     if (r.outMs !== null) return 'out';
     if (r.caughtUntil !== null) return 'caught';

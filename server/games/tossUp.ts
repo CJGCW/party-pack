@@ -221,6 +221,7 @@ class TossUp implements MiniGame {
     this.hiddenOrder = [];
     this.phase = solvedBy ? 'solved' : 'unsolved';
 
+    this.ctx.puzzleOver?.(this.ctx.players().map((p) => ({ id: p.id, share: p.id === solvedBy ? 1 : 0, did: { amount: p.id === solvedBy ? 1 : 0, of: 'solved' } })));
     const isLast = this.puzzleIndex >= this.totalPuzzles - 1;
     this.schedule(PUZZLE_RESULT_MS, () => {
       if (!isLast) return this.startPuzzle(this.puzzleIndex + 1);

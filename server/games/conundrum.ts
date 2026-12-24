@@ -133,6 +133,7 @@ class Conundrum implements MiniGame {
 
   private reveal() {
     this.buzzerId = null;
+    this.ctx.puzzleOver?.(this.ctx.players().map((p) => ({ id: p.id, share: p.id === this.solvedBy ? 1 : 0, did: { amount: p.id === this.solvedBy ? 1 : 0, of: 'solved' } })));
     const isLast = this.puzzleIndex >= this.totalPuzzles - 1;
     this.setPhase('reveal', REVEAL_MS, () => {
       if (!isLast) this.startPuzzle(this.puzzleIndex + 1);

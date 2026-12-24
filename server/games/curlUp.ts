@@ -231,6 +231,8 @@ class CurlUp implements MiniGame {
       this.gamePoints.set(id, (this.gamePoints.get(id) ?? 0) + points);
       if (points) this.ctx.addScore(id, points);
     });
+    const stones = stonesEach(this.order.length);
+    this.ctx.puzzleOver?.(this.order.map((id, i) => ({ id, score: worth[i] / stones, did: { amount: worth[i], of: 'points' } })));
     const isLast = this.puzzleIndex >= this.totalPuzzles - 1;
     this.setPhase('score', SCORE_MS, () => {
       if (!isLast) return this.startEnd(this.puzzleIndex + 1);

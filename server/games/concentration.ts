@@ -99,6 +99,7 @@ class Concentration implements MiniGame {
       prog.roundPoints = puzzlePoints((UNFINISHED_SHARE * prog.matched.size) / (this.totalPairs * 2));
       this.award(id, prog.roundPoints);
     }
+    this.ctx.puzzleOver?.([...this.progress].map(([id, p]) => ({ id, points: p.roundPoints })));
     const isLast = this.round >= this.totalBoards;
     this.setPhase('roundEnd', PUZZLE_RESULT_MS, () => {
       if (!isLast) this.startRound(this.round + 1);

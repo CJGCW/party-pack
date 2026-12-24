@@ -50,9 +50,11 @@ export interface ExternalView {
 export interface ExternalPlayerView extends ExternalView {
   isVip: boolean;
   /** Everyone who can win (players still here), for the VIP's winner buttons. */
-  players: { id: string; name: string; color: string }[];
+  players: { id: string; name: string; color: string; seat: number }[];
   /** What a win is worth. */
   winPoints: number;
+  /** Tickets are on: how many the VIP hands out, instead of saying who won. */
+  tickets?: number;
 }
 
 /**
@@ -62,4 +64,25 @@ export interface ExternalPlayerView extends ExternalView {
 export type ExternalOutcome = 'winners' | 'all-won' | 'all-lost' | 'draw';
 
 /** The VIP marks it finished, with how it ended (and, for `winners`, who won). */
-export type ExternalInput = { type: 'finish'; outcome?: ExternalOutcome; winners: string[] };
+export type ExternalInput = { type: 'finish'; outcome?: ExternalOutcome; winners: string[] } | { type: 'handOut'; coop: boolean; tickets: Record<string, number> };
+
+/** Tickets are handed out in these. */
+export const TICKET_STEP = 5;
+
+/** What the hand-out starts at: co-op, all of it each; split, as even as fives allow, with any over to the first (the VIP). */
+export function startingSplit(total: number, players: number, coop: boolean): number[] {
+  if (coop) return Array.from({ length: players }, () => total);
+  const steps = Math.round(total / TICKET_STEP);
+  return Array.from({ length: players }, (_, i) => (Math.floor(steps / players) + (i < steps % players ? 1 : 0)) * TICKET_STEP);
+}
+
+/** What tickets handed out come to: points (the most scores a full round's worth, the rest in proportion), and who won and lost. */
+export function handOutResult(tickets: Record<string, number>, coop: boolean, winPoints: number) {
+  const ids = Object.keys(tickets);
+  const most = Math.max(0, ...Object.values(tickets));
+  const fewest = Math.min(...Object.values(tickets));
+  const points = Object.fromEntries(ids.map((id) => [id, most ? Math.round((winPoints * tickets[id]) / most / 10) * 10 : 0]));
+  if (most > fewest) return { points, winners: ids.filter((id) => tickets[id] === most), losers: ids.filter((id) => tickets[id] === fewest) };
+  // All the same: a draw, or in co-op everyone won (or, with nothing, lost).
+  return { points, winners: coop && most ? ids : [], losers: coop && !most ? ids : [] };
+}

@@ -10,5 +10,8 @@ dist/
 # Questions the VIP flagged for review (see server/flags.ts)
 flagged-questions.jsonl
 
+# What lasts between nights: tickets, and results for tuning them (see server/saves.ts)
+/saves/
+
 # The phone screens built for the Android app (npm run app:build)
 dist-app/

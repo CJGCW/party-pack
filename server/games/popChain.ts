@@ -14,6 +14,7 @@ import {
   type PopPlayerState,
   type PopRound,
 } from '../../shared/games/popChain';
+import { potOf } from '../../shared/tickets/tickets';
 import type { GameContext, MiniGameDefinition } from './MiniGame';
 import { VolleyGame } from './volleys';
 
@@ -22,6 +23,8 @@ export interface Popper {
   chain: Chain | null;
   /** This field's popped count (shown after it plays). */
   last: number;
+  /** Every field's count this round. */
+  fields: number[];
 }
 
 class PopChain extends VolleyGame<Popper, PopBoardState, PopPlayerState, PopAim, PopRound> {
@@ -32,7 +35,7 @@ class PopChain extends VolleyGame<Popper, PopBoardState, PopPlayerState, PopAim,
   }
 
   protected newBoard(): Popper {
-    return { total: 0, chain: null, last: 0 };
+    return { total: 0, chain: null, last: 0, fields: [] };
   }
 
   protected beforeVolley(p: Popper) {
@@ -58,6 +61,7 @@ class PopChain extends VolleyGame<Popper, PopBoardState, PopPlayerState, PopAim,
       board.chain = chain;
       board.last = chain.popped.filter((t) => t >= 0).length;
       board.total += board.last;
+      board.fields.push(board.last);
       const end = Math.max(...chain.blasts.filter((_, i) => i % 3 === 2)) + BLAST_MS - (aim.at ?? AIM_MS);
       longest = Math.max(longest, end);
     }
@@ -66,6 +70,12 @@ class PopChain extends VolleyGame<Popper, PopBoardState, PopPlayerState, PopAim,
 
   protected boardScore(p: Popper) {
     return p.total;
+  }
+
+  /** Each field counts on its own towards the target, so one huge chain doesn't make up for the others. */
+  protected ticketResult(p: Popper) {
+    const target = potOf(POP_CHAIN.id).target!;
+    return { share: p.fields.reduce((sum, n) => sum + Math.min(1, n / target), 0) / FIELDS, did: { amount: p.total, of: 'dots' } };
   }
 
   protected hostState(p: Popper, aim: PopAim): PopBoardState {

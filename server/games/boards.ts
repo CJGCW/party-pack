@@ -9,6 +9,7 @@ import {
   type BoardsScoring,
 } from '../../shared/boards';
 import { PUZZLE_RESULT_MS, ROUND_SCORES_MS } from '../../shared/timing';
+import type { PuzzleResult } from '../../shared/tickets/tickets';
 import type { GameContext, MiniGame } from './MiniGame';
 
 /** The countdown before each round. */
@@ -86,6 +87,10 @@ export abstract class BoardsGame<B, S, P, R = null> implements MiniGame {
   /** How far a board's got, 0 to 1, for 'race' scoring (a run that finishes ends). */
   protected boardProgress(_board: B): number {
     return 0;
+  }
+  /** What tickets go by, where it isn't just the score, points or time (see shared/tickets). */
+  protected ticketResult(_board: B): Partial<PuzzleResult> {
+    return {};
   }
   /**
    * A board gets `amount` of garbage from a rival (see sendGarbage). Games with garbage keep it
@@ -185,6 +190,7 @@ export abstract class BoardsGame<B, S, P, R = null> implements MiniGame {
 
   private endRound() {
     if (this.phase !== 'play') return;
+    const playedMs = this.roundMs();
     if (this.ticker) clearInterval(this.ticker);
     this.ticker = null;
     const entries = [...this.entries.entries()];
@@ -216,6 +222,17 @@ export abstract class BoardsGame<B, S, P, R = null> implements MiniGame {
       this.gamePoints.set(playerId, (this.gamePoints.get(playerId) ?? 0) + e.points);
       this.ctx.addScore(playerId, e.points);
     }
+    const survival = this.options.scoring === 'survival';
+    this.ctx.puzzleOver?.(
+      entries.map(([id, e]) => ({
+        id,
+        points: e.points,
+        score: this.boardScore(e.board),
+        ...(survival && { lastedMs: e.endedAtMs ?? playedMs, stillIn: e.endedAtMs === null }),
+        won: e.place === 1 && (survival || e.points > 0),
+        ...this.ticketResult(e.board),
+      })),
+    );
     const isLast = this.puzzleIndex >= this.totalPuzzles - 1;
     this.setPhase('result', RESULT_MS, () => {
       if (!isLast) this.startRound(this.puzzleIndex + 1);

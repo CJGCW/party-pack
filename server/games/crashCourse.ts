@@ -233,6 +233,18 @@ class CrashCourseGame extends ArenaGame<Track, CrashWorld, CrashPlayerState> {
     return t.racers.find((r) => r.playerId === playerId)?.score ?? 0;
   }
 
+  protected get ticketParts() {
+    return this.totalPuzzles;
+  }
+
+  /** Tickets go by how many of their own dots they got (not the shared ones). */
+  protected ticketResult(t: Track, playerId: string) {
+    const side = String(t.racers.findIndex((r) => r.playerId === playerId));
+    const own = t.kinds.filter((k) => k === side).length;
+    const got = t.kinds.filter((k, i) => k === side && !t.dots[i]).length;
+    return { score: own ? got / own : 0, did: { amount: got, of: 'dots' } };
+  }
+
   private car(c: Racer): CarView {
     const p = whereIs(c);
     return {

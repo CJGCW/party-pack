@@ -142,6 +142,7 @@ class LongestWord implements MiniGame {
       this.gamePoints.set(playerId, (this.gamePoints.get(playerId) ?? 0) + points);
       this.ctx.addScore(playerId, points);
     }
+    this.ctx.puzzleOver?.(this.ctx.players().map((p) => ({ id: p.id, points: this.lastPoints.get(p.id) ?? 0 })));
     const isLast = this.puzzleIndex >= this.totalPuzzles - 1;
     this.setPhase('reveal', REVEAL_MS, () => {
       if (!isLast) this.startPuzzle(this.puzzleIndex + 1);

@@ -3,29 +3,13 @@
 
 import Phaser from 'phaser';
 import { STANDALONE_BOX, standaloneSvg } from '../../shared/critterArt';
-import type { Traits } from '../../shared/critters';
+import { BOT_COLORS, crewFor, type CrewMember } from '../../shared/crew';
 
-export interface CrewMember {
-  kind: 'w' | 'b';
-  traits: Traits;
-}
-
-/** The robots' paints, by their first trait, to put a robot on the player with the nearest colour. */
-export const BOT_COLORS = [0xff5d73, 0xffc940, 0x46cc74, 0x4fbdf3, 0xb088ff];
+export { BOT_COLORS, crewFor, type CrewMember };
 /** Pixels across for the textures. */
 const ART_PX = 320;
 /** Where the feet are in the picture, as a share of its height. */
 const FEET = (STANDALONE_BOX / 2 + 48) / STANDALONE_BOX;
-
-/** Who player number `index` is, given their colour. Everyone in a room of eight is different. */
-export function crewFor(index: number, color: number): CrewMember {
-  const n = Math.floor(index / 2);
-  if (index % 2 === 0) return { kind: 'w', traits: [n % 5, (n * 2) % 5, (n * 3 + 1) % 5, (n + 3) % 5] };
-  const hue = (c: number) => Phaser.Display.Color.IntegerToColor(c).h;
-  const far = (a: number, b: number) => Math.abs(((hue(a) - hue(b) + 1.5) % 1) - 0.5);
-  const paint = BOT_COLORS.reduce((best, c, i) => (far(c, color) < far(BOT_COLORS[best], color) ? i : best), 0);
-  return { kind: 'b', traits: [paint, (n + 1) % 5, n % 5, (n * 2 + 1) % 5] };
-}
 
 /** Ways one can look other than their own colours: turned to stone, white as snow, or blue with fright. */
 export type Look = 'stone' | 'snow' | 'scared';

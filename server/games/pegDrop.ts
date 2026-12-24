@@ -144,6 +144,11 @@ class PegDrop implements MiniGame {
       this.ctx.addScore(id, points);
     }
     this.shot = null;
+    // Tickets are split by everyone's own points on the board.
+    const everyones = [...this.boardPoints.values()].reduce((a, b) => a + b, 0);
+    this.ctx.puzzleOver?.(
+      [...this.boardPoints].map(([id, points]) => ({ id, points, ...(this.boardPoints.size > 1 && { share: everyones ? points / everyones : 0 }), did: { amount: points, of: 'points' } })),
+    );
     const isLast = this.boardIndex >= this.totalBoards - 1;
     this.setPhase('boardEnd', BOARD_END_MS, () => {
       if (!isLast) this.startBoard(this.boardIndex + 1);

@@ -1,10 +1,12 @@
 import type { ExternalInput, ExternalOutcome, ExternalPlayerView } from '../../../shared/games/external';
 import { h } from '../dom';
 import type { Controller } from '../main';
+import { ticketSplit } from './ticketSplit';
 
 /**
  * A game played away from the app: what to play and for how long. The VIP taps We're finished,
- * then taps who won and Done (everyone else lost), or Everyone won, Everyone lost or Draw.
+ * then taps who won and Done (everyone else lost), or Everyone won, Everyone lost or Draw. With
+ * tickets on, they hand those out instead.
  */
 export function createExternal(root: HTMLElement, send: (input: unknown) => void): Controller {
   let view: ExternalPlayerView | null = null;
@@ -30,7 +32,11 @@ export function createExternal(root: HTMLElement, send: (input: unknown) => void
   const outcomesEl = h('div', { class: 'ext-outcomes' }, allWonBtn, allLostBtn, drawBtn);
   const outcomeNote = h('p', { class: 'muted' }, 'Or, for everyone at once:');
   const pickingEl = h('div', { class: 'center ext' }, pickTitle, pickNote, playersEl, doneBtn, outcomeNote, outcomesEl, backBtn);
-  root.append(playingEl, pickingEl);
+  const split = ticketSplit(send, () => {
+    picking = false;
+    render();
+  });
+  root.append(playingEl, pickingEl, split.el);
 
   finishBtn.addEventListener('click', () => {
     picking = true;
@@ -65,12 +71,14 @@ export function createExternal(root: HTMLElement, send: (input: unknown) => void
     nameEl.textContent = v.name;
     finishBtn.hidden = !v.isVip;
     noteEl.textContent = v.isVip
-      ? "Play it away from the app. When you're done, tap the button below and say how it ended."
-      : `Play it away from the app. When you're done, ${v.vipName} marks it finished and says how it ended.`;
+      ? `Play it away from the app. When you're done, tap the button below and ${v.tickets ? 'hand out the tickets' : 'say how it ended'}.`
+      : `Play it away from the app. When you're done, ${v.vipName} marks it finished and ${v.tickets ? 'hands out the tickets' : 'says how it ended'}.`;
 
     const showPicker = picking && v.isVip;
     playingEl.hidden = showPicker;
-    pickingEl.hidden = !showPicker;
+    pickingEl.hidden = !showPicker || !!v.tickets;
+    split.el.hidden = !showPicker || !v.tickets;
+    if (v.tickets) split.update(v);
     pickTitle.textContent = `Who won ${v.name}?`;
     pickNote.textContent = `Tap everyone who won (each gets ${v.winPoints.toLocaleString()} points; everyone else lost), then Done.`;
     // Someone who's left can't be picked any more, so drop them.

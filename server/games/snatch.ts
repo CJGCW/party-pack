@@ -128,6 +128,7 @@ export class Snatch implements MiniGame {
       this.gamePoints.set(id, (this.gamePoints.get(id) ?? 0) + points);
       this.ctx.addScore(id, points);
     }
+    this.ctx.puzzleOver?.([...this.grabs].map(([id, n]) => ({ id, score: n, won: n > 0 && n === top, did: { amount: n, of: 'grabs' } })));
     this.phase = 'result';
     const isLast = this.puzzleIndex >= this.totalPuzzles - 1;
     this.after(PUZZLE_RESULT_MS, () => {

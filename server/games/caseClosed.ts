@@ -52,6 +52,16 @@ interface Seat {
   winner: boolean;
 }
 
+/** Tickets by how much they won: the least for each share, in dollars. */
+const TICKET_STEPS = [
+  [250_000, 1],
+  [100_000, 0.8],
+  [50_000, 0.6],
+  [10_000, 0.4],
+  [1_000, 0.2],
+];
+export const moneyShare = (cents: number) => TICKET_STEPS.find(([dollars]) => cents >= dollars * 100)?.[1] ?? 0.1;
+
 class CaseClosed implements MiniGame {
   private phase: CasePhase = 'choose';
   /** What's in each case, number 1 first. */
@@ -208,6 +218,7 @@ class CaseClosed implements MiniGame {
       all[i].winner = all[i].cents === most;
       this.ctx.addScore(ids[i], points);
     });
+    this.ctx.puzzleOver?.(ids.map((id, i) => ({ id, share: moneyShare(all[i].cents!), did: { amount: Math.round(all[i].cents! / 100), of: 'dollars' } })), 1);
     this.setPhase('reveal', REVEAL_MS, () => this.ctx.finish());
   }
 

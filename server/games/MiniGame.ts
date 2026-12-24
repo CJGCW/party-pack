@@ -1,4 +1,5 @@
 import type { GameInfo, PlayerInfo } from '../../shared/protocol';
+import type { Earned, PuzzleResult } from '../../shared/tickets/tickets';
 
 /** What a running mini game is allowed to do to its room. */
 export interface GameContext {
@@ -14,6 +15,12 @@ export interface GameContext {
    * (e.g. a game played away from the app where everyone lost). Call it before finish().
    */
   setRoundResult?(result: RoundResult): void;
+  /**
+   * A puzzle's over, and how everyone who played it did: called once a puzzle. Tickets are worked
+   * out from it (see shared/tickets), and it's saved for tuning them. `parts`: how many of these
+   * make up the game, if it isn't one for each of the lobby's puzzles.
+   */
+  puzzleOver?(results: PuzzleResult[], parts?: number): void;
   /** Games played after rounds: this was the session's last round, whatever was left of it. */
   endSession?(): void;
   /**
@@ -58,6 +65,10 @@ export interface GameOptions {
   roundResult?: RoundResult;
   /** A game played away from the app: its name. */
   externalGame?: string;
+  /** Tickets are on (MiniGameDefinition.paysTickets), so games can show and play for them. */
+  tickets?: boolean;
+  /** Games played after rounds: the game just played, and what it paid everyone in tickets (whether or not they're on). */
+  finished?: { name: string; earned: Earned[] };
   /** A callable game played after rounds (GameInfo.calls): the options players called this round. */
   calls?: string[];
 }
@@ -74,6 +85,8 @@ export interface MiniGameDefinition {
   create(ctx: GameContext, modeId: string, options: GameOptions): MiniGame;
   /** Games played after rounds: whether there's nothing to play for this round (e.g. nobody won), so it's skipped. */
   skipAfterRound?(options: GameOptions): boolean;
+  /** Games played after rounds: whether, with these lobby choices, games pay tickets to spend in it. */
+  paysTickets?(choices: Record<string, string> | undefined): boolean;
   /**
    * Games played after rounds: asked at the start of each session. True means rounds carry on,
    * however many the lobby set, until the game calls GameContext.endSession.
